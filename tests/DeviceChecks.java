@@ -171,6 +171,109 @@ public class DeviceChecks extends Instrumentation {
             .build());
   }
 
+  // The only notification this fixture posts is a silent, synthetic Wavelet-style player.
+  private void controls(NotificationManager manager, String title, boolean playing) {
+    controls(manager, title, playing, null);
+  }
+
+  private void controls(
+      NotificationManager manager, String title, boolean playing, MediaSession.Token token) {
+    Notification.MediaStyle style =
+        new Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2);
+    if (token != null) style.setMediaSession(token);
+    Notification.Builder n =
+        new Notification.Builder(c, "playback")
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle(title)
+            .setContentText("Fixture Artist")
+            .setOngoing(playing)
+            .setOnlyAlertOnce(true)
+            .setStyle(style)
+            .addAction(android.R.drawable.ic_media_previous, "Previous", null)
+            .addAction(
+                playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                playing ? "Pause" : "Play",
+                null)
+            .addAction(android.R.drawable.ic_media_next, "Next", null);
+    manager.notify(7, n.build());
+  }
+
+  private void testControls() throws Exception {
+    NotificationManager manager = c.getSystemService(NotificationManager.class);
+    manager.createNotificationChannel(
+        new NotificationChannel("playback", "Test playback", NotificationManager.IMPORTANCE_LOW));
+    try {
+      controls(manager, "Silent example", true);
+      SystemClock.sleep(1200);
+      verify(
+          "player notification ignored until opt-in",
+          () -> MusicReader.check(c, Rules.MusicApp.WAVELET) == null && current.live == null,
+          3000);
+      p.edit().putBoolean(WaveletControls.OPT_IN, true).commit();
+      verify(
+          "private check resolves player notification",
+          () -> {
+            MusicReader.Reading r = MusicReader.diagnose(c, Rules.MusicApp.WAVELET);
+            return r.fromControls
+                && r.song != null
+                && r.song.title.equals("Silent example")
+                && r.song.artist.equals("Fixture Artist");
+          },
+          12000);
+      verify(
+          "notification-only track sent without fabricated playback position",
+          () ->
+              current.live != null
+                  && current.live.caption.equals("Silent example")
+                  && current.live.song != null
+                  && current.live.start == 0
+                  && current.live.song.end == 0
+                  && current.live.song.link.isEmpty(),
+          15000);
+      controls(manager, "Another example", true);
+      verify(
+          "notification-only skip",
+          () -> current.live != null && current.live.caption.equals("Another example"),
+          15000);
+      controls(manager, "Another example", false);
+      verify(
+          "Play control clears paused track",
+          () -> current.live == null && current.status.equals("Ready"),
+          15000);
+      controls(manager, "Final example", true);
+      verify(
+          "Pause control resumes publishing",
+          () -> current.live != null && current.live.caption.equals("Final example"),
+          15000);
+      // Wavelet normally attaches a session token. Leave this session out of Android's
+      // active list so only the notification can provide the playback position.
+      MediaSession hidden = new MediaSession(c, "Wavelet token fixture");
+      try {
+        play(hidden, "Token example", 61000, true);
+        controls(manager, "Token example", true, hidden.getSessionToken());
+        verify(
+            "missing active session recovered from player controls with correct progress",
+            () ->
+                current.live != null
+                    && current.live.caption.equals("Token example")
+                    && current.live.start > 0
+                    && current.live.song.end - current.live.start == 210000
+                    && System.currentTimeMillis() - current.live.start >= 60500,
+            15000);
+      } finally {
+        hidden.release();
+      }
+      manager.cancel(7);
+      verify(
+          "removing player notification clears status",
+          () -> current.live == null && current.status.equals("Ready"),
+          15000);
+    } finally {
+      manager.cancel(7);
+      p.edit().remove(WaveletControls.OPT_IN).commit();
+    }
+  }
+
   // Real Android media session and callbacks, no audio and no external account.
   private void checkMusic() throws Exception {
     verify("listener access on disposable device", () -> SpotifyAccess.allowed(c), 15000);
@@ -191,6 +294,21 @@ public class DeviceChecks extends Instrumentation {
             return test != null && test.player == source && test.title.equals("Private check");
           },
           18000);
+      MediaSession web = new MediaSession(c, "Titleless web player");
+      try {
+        play(web, "", 1200, true);
+        web.setActive(true);
+        SystemClock.sleep(350);
+        verify(
+            "titleless session does not hide the song",
+            () -> {
+              Rules.Song test = MusicReader.check(c, source);
+              return test != null && test.title.equals("Private check");
+            },
+            5000);
+      } finally {
+        web.release();
+      }
       verify(
           "private check sends no RPC",
           () -> !current.running && trace().length() == beforeCheck,
@@ -272,6 +390,7 @@ public class DeviceChecks extends Instrumentation {
           "removing player clears music",
           () -> current.live == null && current.status.equals("Ready"),
           20000);
+      if (source == Rules.MusicApp.WAVELET) testControls();
       end();
     } finally {
       session.release();
@@ -368,7 +487,7 @@ public class DeviceChecks extends Instrumentation {
               startActivitySync(
                   new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
       waitForIdleSync();
-      verify("installed version", () -> a.updates.version().equals("1.4.1"), 2500);
+      verify("installed version", () -> a.updates.version().equals("1.4.2"), 2500);
       verify(
           "project destination",
           () -> Rules.PROJECT_URL.equals("https://github.com/Vuks1n/Larpc"),

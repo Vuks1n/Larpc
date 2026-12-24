@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="app.larp.rpc" android:versionCode="7" android:versionName="1.4.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="app.larp.rpc" android:versionCode="8" android:versionName="1.4.2">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
@@ -22,16 +22,16 @@
             </intent-filter>
         </activity>
         <activity android:name=".RobloxLogin" android:exported="false" android:windowSoftInputMode="adjustResize"/>
-        <!-- MediaSessionManager requires an enabled listener. Do not request notification contents. -->
+        <!-- Limit the listener to ongoing notifications for the optional Wavelet player fallback. -->
         <service android:name=".SpotifyAccess" android:exported="false"
             android:label="LARP RPC" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
-            <meta-data android:name="android.service.notification.default_filter_types" android:value=""/>
-            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="ongoing|conversations|alerting|silent"/>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="ongoing"/>
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|silent"/>
         </service>
         <service android:name=".PresenceService" android:foregroundServiceType="specialUse" android:exported="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-started Discord Rich Presence. Shares opted-in Spotify playback, monitors selected foreground apps or holds a timed activity. Stops from notification."/>
+                android:value="User-started Discord Rich Presence. Shares opted-in Wavelet or Spotify playback, monitors selected foreground apps or holds a timed activity. Stops from notification."/>
         </service>
     </application>
 </manifest>

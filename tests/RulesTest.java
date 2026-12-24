@@ -25,6 +25,7 @@ public final class RulesTest {
 
   public static void main(String[] args) throws Exception {
     expect(ReleaseInfo.newer("v1.4.1", "1.4.0"), "offer single-button update");
+    expect(ReleaseInfo.newer("v1.4.2", "1.4.1"), "offer Wavelet fix");
     expect(ReleaseInfo.newer("v1.10.0", "1.9.9"), "compare numeric versions");
     expect(!ReleaseInfo.newer("v1.4.0", "1.4.0"), "ignore current");
     expect(!ReleaseInfo.newer("1.3.8", "v1.4.0"), "ignore downgrade");

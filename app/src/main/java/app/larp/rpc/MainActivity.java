@@ -331,12 +331,21 @@ public final class MainActivity extends Ui {
             ? state.live.entry
             : waitingSong ? library(this).entries.get(state.musicOnly.id) : selectedApp();
     MusicPanel panel = musicPanel(e.id);
+    boolean waitingAuto =
+        panel != null
+            && state.running
+            && state.live == null
+            && !state.manual
+            && state.musicOnly == null
+            && "Ready".equals(state.status)
+            && SpotifyAccess.enabled(prefs, panel.app);
+    boolean waitingPlayer = waitingSong || waitingAuto;
     Presence preview =
         state.live != null
             ? state.live
-            : waitingSong
+            : waitingPlayer
                 ? new Presence(
-                    e, 2, "Waiting for playback", "", 0, true, "Play a song in " + e.name)
+                    e, 2, "Waiting for playback", "", 0, true, "Check " + e.name + " below")
                 : preview(prefs, e, sampleStart, false);
 
     LinearLayout card = section(l);
@@ -353,7 +362,9 @@ public final class MainActivity extends Ui {
     fit(
         chip,
         text(
-            state.live != null ? "Sent to Discord" : waitingSong ? "Music only" : "Preview",
+            state.live != null
+                ? "Sent to Discord"
+                : waitingSong ? "Music only" : waitingAuto ? "Waiting for music" : "Preview",
             12,
             600,
             FG));
@@ -383,7 +394,7 @@ public final class MainActivity extends Ui {
     TextView title = grow(heading, text(preview.activityName(!rich), 21, 700, FG));
     title.setMaxLines(preview.game == null ? 1 : 3);
     title.setEllipsize(TextUtils.TruncateAt.END);
-    boolean player = waitingSong || preview.song != null;
+    boolean player = waitingPlayer || preview.song != null;
     if (player)
       add(heading, circle(e.name + " settings", "settings-2", DIM, 38, 10, 0, panel::open), 38, 34);
     else if (state.live == null && prefs.getString("line." + e.id, "").isEmpty()) {
@@ -460,10 +471,10 @@ public final class MainActivity extends Ui {
       subclock = append(details, text("", 12, 600, VIOLET));
     }
     append(card, info);
-    if (waitingSong) {
+    if (waitingPlayer) {
       LinearLayout launch = append(card, col());
       pad(launch, 14, 0, 14, 14);
-      append(launch, secondary("Open " + e.name, "headphones", panel::openPlayer));
+      append(launch, secondary("Check " + e.name + " playback", "audio-lines", panel::open));
     } else if (rich) {
       LinearLayout links = append(card, col());
       pad(links, 14, 0, 14, 14);
@@ -503,7 +514,7 @@ public final class MainActivity extends Ui {
       space(l, 13);
       item(section(l), "headphones", e.name + " playback", panel.label(), panel::open);
     }
-    if (state.running && state.live == null && !waitingSong) {
+    if (state.running && state.live == null && !waitingPlayer) {
       space(l, 12);
       body(
           l,
@@ -1107,10 +1118,12 @@ public final class MainActivity extends Ui {
     body(
         sheet,
         "To share songs, grant Android Notification access. LARP RPC checks enabled players only"
-            + " when you check playback or share. It ignores notifications and saves no listening"
-            + " history. Discord can receive the title, artist, timing and a public track link."
-            + " Even private sessions or podcasts can appear. Disconnect each player in Settings"
-            + " and revoke access in Android settings.");
+            + " when you check playback or share. The optional Wavelet fallback checks Android’s"
+            + " active notifications for Wavelet’s playback controls and reads only that player’s"
+            + " title, artist and playback state. It saves no history. Discord can receive the"
+            + " title, artist, timing and a public track link. Even private sessions or podcasts"
+            + " can appear. Disconnect each player in Settings and revoke access in Android"
+            + " settings.");
     space(sheet, 17);
     title(sheet, "Roblox");
     space(sheet, 6);

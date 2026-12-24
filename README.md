@@ -57,9 +57,26 @@ Select **[Wavelet](https://github.com/Vuks1n/wavelet)**, **Spotify** or both. LA
 
 **Wavelet** refers to the [Vuks1n music player](https://github.com/Vuks1n/wavelet) with Android package `dev.wavelet.app`. Its [playback service](https://github.com/Vuks1n/wavelet/blob/main/app/src/main/java/dev/wavelet/app/service/PlaybackService.kt) reports title, artist, duration and position. LARP RPC requests **Listening to Wavelet** with these fields and skips the explicit “Advertisement” title. The player currently supplies no public track ID. Listening on a TV alone does not create a phone media session.
 
+### When Wavelet is playing but LARP RPC is waiting
+
+LARP RPC checks the available player sessions for a usable track. This helps when Wavelet and its embedded web player appear separately. If the title is visible in Android’s playback controls and the private check still can’t find it, try the optional fallback.
+
+1. Open **Settings → Wavelet** and turn on **Use player notification**. This option starts off.
+2. While the song plays, tap **Check playback**. The result names the song or explains what Android reported. A notification-based result is labeled as such.
+3. Tap **Start Wavelet sharing** to share only Wavelet. If you already started automatic sharing on Home, leave it running and return to the player.
+
+If Android reports disconnected controls, open **Manage access**, switch LARP RPC’s Notification access off and back on, then pause and resume the song. Make sure Wavelet can display its playback notification on the same Android profile. The fallback can show a title and artist without a progress bar when the player supplies no timing.
+
+<details>
+<summary>Show the Wavelet controls</summary>
+<img src="docs/wavelet-settings.png" width="360" alt="Check playback and Use player notification in Wavelet settings">
+</details>
+
+### Player options and privacy
+
 **Spotify** and **Spotify Lite** request **Listening to Spotify** with the track title and artist. When the player supplies a valid public track URI, tap the track title to open it. The public track link goes in the activity details. Turn off **Settings → Elapsed time** to omit progress for either player. The app uses player icons and never uploads album art.
 
-**Privacy.** Android grants broad [Notification access](https://developer.android.com/reference/android/service/notification/NotificationListenerService) to let an app query [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). LARP RPC requests no notification categories on supported versions, has no notification-reading callbacks and filters players by package before reading playback metadata. It does not request music account credentials, capture audio or save listening history. Players can expose podcasts, local track titles, ads or private-session tracks. Stop sharing before listening privately.
+**Privacy.** Android grants broad [Notification access](https://developer.android.com/reference/android/service/notification/NotificationListenerService) to let an app query [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). LARP RPC filters media sessions by the enabled player packages. The optional Wavelet fallback requests the ongoing category on supported versions. When enabled, it checks active notification headers during a Wavelet check or sharing session if the normal query cannot find a track. It reads playback details only from the Wavelet music player in this profile, on the `playback` channel with notification ID 7. It uses the media token, play/pause state, title and artist. It never clicks controls or stores notifications. Turning the option off or disconnecting Wavelet disables this lookup. It does not request music account credentials, capture audio or save listening history. Players can expose podcasts, local track titles, ads or private-session tracks. Stop sharing before listening privately.
 
 **Disconnecting.** Stop sharing, open the player’s panel and tap **Disconnect** for that player. The other player’s settings stay intact. **Manage access** opens Android settings. Revoking the system grant affects both players. Resetting preferences cannot revoke Android permissions.
 
@@ -153,7 +170,7 @@ The signed release is `dist/LARP-RPC.apk`. The build verifies the APK signature 
 - `node tests/presence.cjs` exercises the browser reader with synthetic Roblox responses. `tests/catalog.sh` optionally checks live public search, place resolution, title and cover retrieval without signing in.
 - `tests/artwork.sh` uses curl and ffprobe to download and decode every public icon, including multi-frame checks for GIFs. It stores results in an ignored build directory.
 - `python3 tests/host.py` runs the Android 14, 15 and 16 Robolectric tests and renders the app screens. This optional suite uses curl and downloads checksum-pinned JVM test dependencies, including three large Android framework jars. Set `TEST_CACHE` to reuse a cache. Rendered screens go into a new `build-host-*` directory.
-- For Android Binder, media session and usage detection tests, use a fresh, disposable emulator with no personal data. The separate `app.larp.testrig` APK contains an isolated test responder, a silent synthetic media session and an offline WebView check. The script temporarily grants the test package Usage Access and Notification access, then removes both grants on exit. Only the test package logs synthetic payloads.
+- For Android Binder, media session and usage detection tests, use a fresh, disposable emulator with no personal data. The separate `app.larp.testrig` APK contains an isolated test responder, a silent synthetic media session, a synthetic Wavelet playback notification and an offline WebView check. The script temporarily grants the test package Usage Access and Notification access, then removes both grants on exit. Only the test package logs synthetic payloads.
 
 ```sh
 LARP_TEST_BUILD=yes LARP_TEST_PLAYER=wavelet ./build.sh

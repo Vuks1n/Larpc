@@ -121,12 +121,12 @@ public class Interactions {
     find("Start sharing");
     click("Settings");
     click("App updates");
-    find("Version 1.4.1");
+    find("Version 1.4.2");
     click("GitHub Releases");
     assertEquals(
         "https://github.com/Vuks1n/Larpc/releases",
         shadowOf(a).getNextStartedActivity().getDataString());
-    a.updates.source = () -> release("v1.4.1");
+    a.updates.source = () -> release("v1.4.2");
     click("Check for updates");
     finishLookup(a);
     find("You’re up to date");
@@ -328,6 +328,26 @@ public class Interactions {
   }
 
   @Test
+  public void idleWaveletOpensPrivateCheck() {
+    PresenceService.State before = PresenceService.current;
+    try {
+      a.prefs.edit().putBoolean("wavelet.sync", true).putBoolean("on.wavelet", true).commit();
+      shadowOf(a.getSystemService(android.app.NotificationManager.class))
+          .setNotificationListenerAccessGranted(SpotifyAccess.component(a), true);
+      a.select(Data.library(a).entries.get("wavelet"));
+      PresenceService.current = new PresenceService.State(true, "Ready", "", null, 0);
+      a.go(0);
+      settle();
+      find("Waiting for playback");
+      click("Check Wavelet playback");
+      find("Use player notification");
+      find("Check playback");
+    } finally {
+      PresenceService.current = before;
+    }
+  }
+
+  @Test
   public void waveletPanel() {
     Rules.MusicApp wave = Rules.MusicApp.WAVELET;
     Rules.MusicApp spotify = Rules.MusicApp.SPOTIFY;
@@ -345,6 +365,9 @@ public class Interactions {
     assertFalse(PresenceService.current.running);
     find("Check playback");
     find("Start Wavelet sharing");
+    assertFalse(a.prefs.getBoolean(WaveletControls.OPT_IN, false));
+    click("Use player notification");
+    assertTrue(a.prefs.getBoolean(WaveletControls.OPT_IN, false));
     click("Open Wavelet");
     assertEquals(
         "https://github.com/Vuks1n/wavelet/releases",
@@ -356,6 +379,7 @@ public class Interactions {
     assertFalse(a.prefs.getBoolean(wave.sync, false));
     assertFalse(a.prefs.getBoolean(wave.locked, false));
     assertFalse(a.prefs.getBoolean(wave.enabled, false));
+    assertFalse(a.prefs.getBoolean(WaveletControls.OPT_IN, false));
     find("Wavelet disconnected");
   }
 

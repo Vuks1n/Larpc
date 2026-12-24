@@ -87,7 +87,10 @@ final class MusicPanel {
 
   private void disconnect() {
     if (current.running) a.stopSharing();
-    a.prefs.edit().remove(app.sync).remove(app.locked).putBoolean(app.enabled, false).apply();
+    android.content.SharedPreferences.Editor edit =
+        a.prefs.edit().remove(app.sync).remove(app.locked).putBoolean(app.enabled, false);
+    if (wavelet) edit.remove(WaveletControls.OPT_IN);
+    edit.apply();
     a.draw(false);
     a.panel(name + " disconnected");
     a.body(
@@ -118,25 +121,27 @@ final class MusicPanel {
             : "https://play.google.com/store/apps/details?id=com.spotify.music");
   }
 
+  private int lastCheck;
+
   private void check(TextView result) {
     android.app.Dialog dialog = a.dialog;
     result.setText("Checking " + name + "…");
+    result.setTextColor(DIM);
+    int request = ++lastCheck;
     new Thread(
             () -> {
-              Rules.Song song = MusicReader.check(a.getApplicationContext(), app);
+              MusicReader.Reading reading = MusicReader.diagnose(a.getApplicationContext(), app);
               a.main.post(
                   () -> {
-                    if (dialog != a.dialog
+                    if (request != lastCheck
+                        || dialog != a.dialog
                         || !dialog.isShowing()
                         || a.isFinishing()
                         || a.isDestroyed()) return;
                     result.setText(
-                        song == null
-                            ? "No song detected. Play a song in "
-                                + name
-                                + " on this phone and check again."
-                            : song.title + (song.artist.isEmpty() ? "" : "  ·  " + song.artist));
-                    result.setTextColor(song == null ? DIM : LIME);
+                        reading.message(
+                            app, wavelet && a.prefs.getBoolean(WaveletControls.OPT_IN, false)));
+                    result.setTextColor(reading.song == null ? DIM : LIME);
                   });
             },
             "Check " + name)
@@ -182,10 +187,11 @@ final class MusicPanel {
       a.helpBox(
           l,
           "shield-check",
-          "Android grants broad Notification access for playback. LARP RPC checks "
-              + name
-              + "’s media"
-              + " session and ignores notification contents.",
+          wavelet
+              ? "Android grants broad Notification access. LARP RPC checks Wavelet’s media session."
+                    + " Using its player notification is optional and starts off."
+              : "Android grants broad Notification access for playback. LARP RPC checks Spotify’s"
+                    + " media session without reading its notifications.",
           LIME);
       a.space(l, 12);
       a.body(l, "Connecting enables " + name + " under My apps. You choose when to start sharing.");
@@ -208,22 +214,32 @@ final class MusicPanel {
       a.pad(result, 51, 0, 14, 13);
       a.tap(test, () -> check(result));
       a.tap(result, () -> check(result));
+      result.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      if (wavelet) {
+        a.divider(box, 50);
+        a.setting(
+            box,
+            "bell",
+            "Use player notification",
+            "If Android hides the song, use the title, artist and controls in Wavelet’s"
+                + " notification.",
+            WaveletControls.OPT_IN,
+            false);
+      }
       a.space(l, 14);
       a.body(
           l,
-          "The button below shares only "
-              + name
-              + " playback. In automatic mode, songs take priority until"
-              + " paused.");
+          current.running
+              ? "Check playback to see what Android reports. Changes apply while sharing."
+              : "Share only " + name + " here, or use Home for automatic app switching.");
     }
     a.space(l, 12);
     a.body(
         l,
         wavelet
-            ? "Use the Wavelet music player on this phone. TV playback alone won’t appear. Stop"
-                  + " sharing to listen privately."
+            ? "Play music on this phone. Stop sharing to listen privately."
             : "Spotify may also report podcasts and private sessions. Stop sharing to listen"
-                  + " privately.");
+                + " privately.");
     a.space(l, 10);
     if (linked || granted) a.item(l, "settings-2", "Manage access", null, () -> settings(false));
     if (wavelet)

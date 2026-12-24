@@ -162,6 +162,10 @@ public class Screens {
       a.wavelet.open();
       snap(a.dialog.findViewById(android.R.id.content), "wavelet-settings", 1200, 2430);
       a.dismiss();
+      a.select(Data.library(a).entries.get("wavelet"));
+      PresenceService.current = new PresenceService.State(true, "Ready", "", null, 0);
+      a.go(0);
+      snap(screen, "wavelet-waiting", 1200, 2592);
       Rules.Song wave =
           new Rules.Song(
               source,

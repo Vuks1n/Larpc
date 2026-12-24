@@ -194,7 +194,11 @@ public final class PresenceService extends Service implements Discord.Updates {
                 since = cursor = System.currentTimeMillis();
               }
             }
-            worker.postDelayed(this, musicOnly != null ? 4000 : unlocked ? 1550 : 4000);
+            worker.postDelayed(
+                this,
+                musicOnly == MusicApp.WAVELET && prefs.getBoolean(WaveletControls.OPT_IN, false)
+                    ? 1600
+                    : musicOnly != null ? 4000 : unlocked ? 1550 : 4000);
           } catch (RuntimeException exc) {
             finish(
                 musicOnly != null

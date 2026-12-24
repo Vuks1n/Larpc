@@ -192,6 +192,84 @@ public class Integration {
         211000);
   }
 
+  private Notification transportNotice(String channel, String title, String action) {
+    Notification.Builder n =
+        new Notification.Builder(app, channel)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setStyle(new Notification.MediaStyle())
+            .setContentTitle(title)
+            .setContentText("Sample Artist");
+    if (action != null) n.addAction(android.R.drawable.ic_media_pause, action, null);
+    return n.build();
+  }
+
+  @Test
+  public void waveletNotificationPolicy() throws Exception {
+    Notification notice = transportNotice("playback", "Song on device", "Pause");
+    assertNull(WaveletControls.inspect(app, "com.spotify.music", 7, notice).song);
+    assertNull(WaveletControls.inspect(app, "dev.wavelet.app.fake", 7, notice).song);
+    assertNull(WaveletControls.inspect(app, "dev.wavelet.app", 8, notice).song);
+    assertNull(
+        WaveletControls.inspect(
+                app, "dev.wavelet.app", 7, transportNotice("other", "Not a player", "Pause"))
+            .song);
+    assertNull(
+        WaveletControls.inspect(
+                app,
+                "dev.wavelet.app",
+                7,
+                new Notification.Builder(app, "playback")
+                    .setContentTitle("Other notification")
+                    .addAction(android.R.drawable.ic_media_pause, "Pause", null)
+                    .build())
+            .song);
+    assertNull(
+        WaveletControls.inspect(
+                app, "dev.wavelet.app", 7, transportNotice("playback", "Paused", "Play"))
+            .song);
+    assertNull(
+        WaveletControls.inspect(
+                app, "dev.wavelet.app", 7, transportNotice("playback", "Unknown", null))
+            .song);
+    for (String invalid :
+        new String[] {
+          "Advertisement", "", "content://example/private", "/local/path", "spotify:local:mytrack"
+        })
+      assertNull(
+          WaveletControls.inspect(
+                  app, "dev.wavelet.app", 7, transportNotice("playback", invalid, "Pause"))
+              .song);
+    MusicReader.Reading decoded = WaveletControls.inspect(app, "dev.wavelet.app", 7, notice);
+    assertNotNull(decoded.song);
+    assertEquals("Song on device", decoded.song.title);
+    assertEquals("Sample Artist", decoded.song.artist);
+    assertEquals(Rules.MusicApp.WAVELET, decoded.song.player);
+    JSONObject payload =
+        Rules.Presence.listening(Data.library(app).entries.get("wavelet"), decoded.song, true, true)
+            .json(false);
+    assertEquals(1, payload.getJSONArray("buttons").length());
+    assertFalse(payload.has("timestamps"));
+    assertFalse(payload.has("details_url"));
+  }
+
+  @Test
+  public void bestWaveletSessionWins() {
+    Rules.MusicApp wave = Rules.MusicApp.WAVELET;
+    MusicReader.Reading blank = new MusicReader.Reading(MusicReader.Signal.TITLE_MISSING);
+    MusicReader.Reading basic =
+        new MusicReader.Reading(new Rules.Song(wave, "Track", "", "", 0, 0));
+    MusicReader.Reading full =
+        new MusicReader.Reading(new Rules.Song(wave, "Track", "Performer", "", 10000, 5000));
+    MusicReader.Reading other = new MusicReader.Reading(song("Different player", 5300));
+    assertSame(full, MusicReader.prefer(blank, full));
+    assertSame(full, MusicReader.prefer(full, blank));
+    assertSame(full, MusicReader.prefer(basic, full));
+    assertSame(full, MusicReader.prefer(full, basic));
+    assertSame(other, MusicReader.prefer(other, full));
+    assertTrue(blank.message(wave, false).contains("Use player notification"));
+    assertFalse(blank.message(Rules.MusicApp.SPOTIFY, false).contains("Use player notification"));
+  }
+
   @Test
   public void waveletMetadataAndAdBreak() throws Exception {
     // dev.wavelet.app PlaybackService reports milliseconds, no track URI and an explicit ad label.
