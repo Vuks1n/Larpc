@@ -10,24 +10,32 @@ import android.os.Build;
 import android.provider.Settings;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import app.larp.rpc.Rules.MusicApp;
 
-/** Account-free connection to the Spotify player on this phone. */
-final class SpotifyPanel {
+/** Connect to one on-device media player. Each source needs separate consent. */
+final class MusicPanel {
   private final MainActivity a;
   boolean returning, linking;
 
-  SpotifyPanel(MainActivity activity) {
+  final MusicApp app;
+  private final String name;
+  private final boolean wavelet;
+
+  MusicPanel(MainActivity activity, MusicApp player) {
     a = activity;
+    app = player;
+    name = app.title;
+    wavelet = app == MusicApp.WAVELET;
   }
 
   private boolean configured() {
-    return a.prefs.getBoolean(SYNC, false);
+    return a.prefs.getBoolean(app.sync, false);
   }
 
   String label() {
-    if (!configured()) return "Share songs in the background";
+    if (!configured()) return wavelet ? "Share Wavelet playback" : "Share songs in the background";
     if (!allowed(a)) return "Allow Notification access";
-    if (!a.prefs.getBoolean(ENABLED, false)) return "Connected  ·  Sharing off";
+    if (!a.prefs.getBoolean(app.enabled, false)) return "Connected  ·  Sharing off";
     return "Connected  ·  Song and artist";
   }
 
@@ -68,31 +76,32 @@ final class SpotifyPanel {
       return;
     }
     if (current.running) {
-      a.toast("Stop sharing before connecting Spotify.");
+      a.toast("Stop sharing before connecting " + name + ".");
       return;
     }
-    a.prefs.edit().putBoolean(SYNC, true).putBoolean(ENABLED, true).apply();
-    a.select(Data.library(a).entries.get("spotify"));
+    a.prefs.edit().putBoolean(app.sync, true).putBoolean(app.enabled, true).apply();
+    a.select(Data.library(a).entries.get(app.id));
     a.draw(false);
     open();
   }
 
   private void disconnect() {
     if (current.running) a.stopSharing();
-    a.prefs.edit().remove(SYNC).remove(LOCKED).putBoolean(ENABLED, false).apply();
+    a.prefs.edit().remove(app.sync).remove(app.locked).putBoolean(app.enabled, false).apply();
     a.draw(false);
-    a.panel("Spotify disconnected");
+    a.panel(name + " disconnected");
     a.body(
         a.sheet,
-        "Song sharing is off. You can also remove LARP RPC’s Notification access in Android"
-            + " settings.");
+        "Song sharing is off for "
+            + name
+            + ". Removing Notification access in Android settings affects both music players.");
     a.space(a.sheet, 16);
     a.append(a.sheet, a.secondary("Manage access", "settings", () -> settings(false)));
     a.sticky(a.primary("Done", "check", a::dismiss));
   }
 
   void openPlayer() {
-    for (String id : new String[] {SpotifyReader.APP, SpotifyReader.LITE}) {
+    for (String id : Data.library(a).entries.get(app.id).packages) {
       try {
         Intent launch = a.getPackageManager().getLaunchIntentForPackage(id);
         if (launch != null) {
@@ -103,15 +112,18 @@ final class SpotifyPanel {
         /* Try the other edition. */
       }
     }
-    a.openLink("https://play.google.com/store/apps/details?id=com.spotify.music");
+    a.openLink(
+        wavelet
+            ? "https://github.com/Vuks1n/wavelet/releases"
+            : "https://play.google.com/store/apps/details?id=com.spotify.music");
   }
 
   private void check(TextView result) {
     android.app.Dialog dialog = a.dialog;
-    result.setText("Checking Spotify…");
+    result.setText("Checking " + name + "…");
     new Thread(
             () -> {
-              Rules.Song song = SpotifyReader.check(a.getApplicationContext());
+              Rules.Song song = MusicReader.check(a.getApplicationContext(), app);
               a.main.post(
                   () -> {
                     if (dialog != a.dialog
@@ -120,29 +132,34 @@ final class SpotifyPanel {
                         || a.isDestroyed()) return;
                     result.setText(
                         song == null
-                            ? "No song detected. Play Spotify on this phone and check again."
+                            ? "No song detected. Play a song in "
+                                + name
+                                + " on this phone and check again."
                             : song.title + (song.artist.isEmpty() ? "" : "  ·  " + song.artist));
                     result.setTextColor(song == null ? DIM : LIME);
                   });
             },
-            "Check Spotify")
+            "Check " + name)
         .start();
   }
 
   void open() {
-    a.panel("Spotify");
+    a.panel(name);
     LinearLayout l = a.sheet;
     boolean linked = configured(), granted = allowed(a);
-    boolean ready = granted && linked && a.prefs.getBoolean(ENABLED, false);
+    boolean ready = granted && linked && a.prefs.getBoolean(app.enabled, false);
     LinearLayout head = a.append(l, a.row());
     GradientDrawable g =
         new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR, new int[] {0xff174235, 0xff152c2c, 0xff1a2528});
-    g.setStroke(a.dp(1), 0xff285347);
+            GradientDrawable.Orientation.TL_BR,
+            wavelet
+                ? new int[] {0xff3d2852, 0xff29203c, 0xff1e1a31}
+                : new int[] {0xff174235, 0xff152c2c, 0xff1a2528});
+    g.setStroke(a.dp(1), wavelet ? 0xff564272 : 0xff285347);
     g.setCornerRadius(a.dp(18));
     head.setBackground(g);
     a.pad(head, 16, 18);
-    a.add(head, a.appIcon(Data.library(a).entries.get("spotify"), 54), 54, 54);
+    a.add(head, a.appIcon(Data.library(a).entries.get(app.id), 54), 54, 54);
     a.space(head, 14);
     LinearLayout info = a.grow(head, a.col());
     a.append(info, a.text("Now playing", 20, 700, FG));
@@ -153,21 +170,25 @@ final class SpotifyPanel {
             ready ? "Connected on this phone" : linked ? "Sharing off" : "Song title and artist",
             13,
             600,
-            0xff86efb1));
+            wavelet ? 0xffd5baff : 0xff86efb1));
     a.space(l, 16);
     a.body(
         l,
-        "Keep Discord signed in and running in the background. Pausing Spotify clears the song.");
+        "Keep Discord signed in and running in the background. Pausing "
+            + name
+            + " clears the song.");
     a.space(l, 14);
     if (!ready) {
       a.helpBox(
           l,
           "shield-check",
-          "Android grants broad Notification access for playback. LARP RPC checks Spotify’s media"
+          "Android grants broad Notification access for playback. LARP RPC checks "
+              + name
+              + "’s media"
               + " session and ignores notification contents.",
           LIME);
       a.space(l, 12);
-      a.body(l, "Connecting enables Spotify under My apps. You choose when to start sharing.");
+      a.body(l, "Connecting enables " + name + " under My apps. You choose when to start sharing.");
     } else {
       LinearLayout box = a.section(l);
       box.setBackground(a.bg(SOFT, 16));
@@ -176,10 +197,10 @@ final class SpotifyPanel {
           "lock-keyhole",
           "Keep sharing while locked",
           "Share music with the screen off.",
-          LOCKED,
+          app.locked,
           false);
       a.divider(box, 50);
-      a.item(box, "headphones", "Open Spotify", null, this::openPlayer);
+      a.item(box, "headphones", "Open " + name, null, this::openPlayer);
       a.divider(box, 50);
       LinearLayout test = a.item(box, "audio-lines", "Check playback", null, null);
       a.icon(test, "chevron-right", 17, MUTED);
@@ -190,25 +211,39 @@ final class SpotifyPanel {
       a.space(l, 14);
       a.body(
           l,
-          "The button below shares only music. In automatic mode, songs take priority until"
+          "The button below shares only "
+              + name
+              + " playback. In automatic mode, songs take priority until"
               + " paused.");
     }
     a.space(l, 12);
     a.body(
         l,
-        "Spotify may also report podcasts and private sessions. Stop sharing to listen privately.");
+        wavelet
+            ? "Use the Wavelet music player on this phone. TV playback alone won’t appear. Stop"
+                  + " sharing to listen privately."
+            : "Spotify may also report podcasts and private sessions. Stop sharing to listen"
+                  + " privately.");
     a.space(l, 10);
     if (linked || granted) a.item(l, "settings-2", "Manage access", null, () -> settings(false));
-    a.item(
-        l,
-        "discord",
-        "Spotify account link",
-        "Discord’s official setup guide",
-        () ->
-            a.openLink(
-                "https://support.discord.com/hc/en-us/articles/360000167212-Discord-Spotify-Connection"));
+    if (wavelet)
+      a.item(
+          l,
+          "external-link",
+          "Get Wavelet",
+          "Vuks1n/wavelet on GitHub",
+          () -> a.openLink("https://github.com/Vuks1n/wavelet"));
+    else
+      a.item(
+          l,
+          "discord",
+          "Spotify account link",
+          "Discord’s official setup guide",
+          () ->
+              a.openLink(
+                  "https://support.discord.com/hc/en-us/articles/360000167212-Discord-Spotify-Connection"));
     if (linked && !current.running)
-      a.item(l, "unlink", "Disconnect Spotify", null, this::disconnect);
+      a.item(l, "unlink", "Disconnect " + name, null, this::disconnect);
     if (current.running)
       a.sticky(
           a.button(
@@ -224,10 +259,10 @@ final class SpotifyPanel {
       a.sticky(
           a.primary(
               !linked
-                  ? "Connect Spotify"
-                  : granted ? "Enable Spotify" : "Allow Notification access",
+                  ? "Connect " + name
+                  : granted ? "Enable " + name : "Allow Notification access",
               "music-2",
               this::connect));
-    else a.sticky(a.primary("Start Spotify sharing", "radio", a::startSpotify));
+    else a.sticky(a.primary("Start " + name + " sharing", "radio", () -> a.startMusic(app)));
   }
 }

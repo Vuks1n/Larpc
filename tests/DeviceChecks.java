@@ -117,6 +117,16 @@ public class DeviceChecks extends Instrumentation {
                   && !sent.has("state")
                   && sent.optJSONObject("timestamps").optLong("start") == lobby.start,
           500);
+      verify(
+          "one project button with game link in details",
+          () ->
+              sent.optJSONArray("buttons").length() == 1
+                  && "Get LARP RPC"
+                      .equals(sent.optJSONArray("buttons").optJSONObject(0).optString("label"))
+                  && Rules.PROJECT_URL.equals(
+                      sent.optJSONArray("buttons").optJSONObject(0).optString("url"))
+                  && playing.game.url().equals(sent.optString("details_url")),
+          500);
       int next = trace().length();
       worker.post(() -> transport.resendGameAsText(playing));
       verify("text retry acknowledged", () -> acknowledged == playing && textMode, 25000);
@@ -142,13 +152,15 @@ public class DeviceChecks extends Instrumentation {
   }
 
   private void play(MediaSession session, String title, long position, boolean playing) {
-    session.setMetadata(
+    MediaMetadata.Builder metadata =
         new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, "Example Artist")
-            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, "spotify:track:0123456789ABCDEFGHIJKL")
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, 210000)
-            .build());
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, 210000);
+    if (MusicReader.sourceOf(c.getPackageName()) == Rules.MusicApp.SPOTIFY)
+      metadata.putString(
+          MediaMetadata.METADATA_KEY_MEDIA_ID, "spotify:track:0123456789ABCDEFGHIJKL");
+    session.setMetadata(metadata.build());
     session.setPlaybackState(
         new PlaybackState.Builder()
             .setState(
@@ -160,9 +172,13 @@ public class DeviceChecks extends Instrumentation {
   }
 
   // Real Android media session and callbacks, no audio and no external account.
-  private void checkSpotify() throws Exception {
+  private void checkMusic() throws Exception {
     verify("listener access on disposable device", () -> SpotifyAccess.allowed(c), 15000);
-    p.edit().putBoolean(SpotifyAccess.ENABLED, true).putBoolean(SpotifyAccess.SYNC, true).commit();
+    Rules.MusicApp source = MusicReader.sourceOf(c.getPackageName());
+    if (source == null) throw new AssertionError("Missing test package substitution");
+    Rules.MusicApp other =
+        source == Rules.MusicApp.SPOTIFY ? Rules.MusicApp.WAVELET : Rules.MusicApp.SPOTIFY;
+    p.edit().putBoolean(source.enabled, true).putBoolean(source.sync, true).commit();
     MediaSession session = new MediaSession(c, "LARP silent Android fixture");
     try {
       int beforeCheck = trace().length();
@@ -171,22 +187,26 @@ public class DeviceChecks extends Instrumentation {
       verify(
           "local playback check",
           () -> {
-            Rules.Song test = SpotifyReader.check(c);
-            return test != null && test.title.equals("Private check");
+            Rules.Song test = MusicReader.check(c, source);
+            return test != null && test.player == source && test.title.equals("Private check");
           },
           18000);
       verify(
           "private check sends no RPC",
           () -> !current.running && trace().length() == beforeCheck,
           2000);
+      verify(
+          "other player excluded from private check",
+          () -> MusicReader.check(c, other) == null,
+          2000);
       play(session, "Private check", 7000, false);
-      verify("paused player not shared", () -> SpotifyReader.check(c) == null, 5000);
+      verify("paused player not shared", () -> MusicReader.check(c, source) == null, 5000);
       session.setActive(false);
       c.startForegroundService(
-          new Intent(c, PresenceService.class).setAction(RUN).putExtra(SPOTIFY_ONLY, true));
+          new Intent(c, PresenceService.class).setAction(RUN).putExtra(PLAYER_ONLY, source.id));
       verify(
-          "Spotify only waits without a song",
-          () -> current.spotifyOnly && "Ready".equals(current.status),
+          source.title + " only waits without a song",
+          () -> current.musicOnly == source && "Ready".equals(current.status),
           20000);
       play(session, "Example One", 22000, true);
       session.setActive(true);
@@ -198,13 +218,35 @@ public class DeviceChecks extends Instrumentation {
                   && current.live.caption.equals("Example One"),
           25000);
       verify(
-          "artist, public track and real position",
+          source.title + " artist, link policy and real position",
           () ->
               trace().contains("Example Artist")
-                  && trace().contains("0123456789ABCDEFGHIJKL")
+                  && current.live.entry.id.equals(source.id)
+                  && (source == Rules.MusicApp.SPOTIFY
+                      ? trace().contains("0123456789ABCDEFGHIJKL")
+                      : current.live.song.link.isEmpty())
                   && current.live.type == 2
                   && current.live.song.end - current.live.start == 210000
                   && System.currentTimeMillis() - current.live.start >= 21000,
+          3000);
+      verify(
+          source.title + " label and single project link",
+          () -> {
+            try {
+              String frame = trace().substring(beforeCheck);
+              org.json.JSONObject sent =
+                  new org.json.JSONObject(frame.substring(frame.indexOf('{')));
+              return source.title.equals(sent.optString("name"))
+                  && sent.optJSONArray("buttons").length() == 1
+                  && sent.optJSONArray("buttons")
+                      .optJSONObject(0)
+                      .optString("label")
+                      .equals("Get LARP RPC")
+                  && sent.has("details_url") == (source == Rules.MusicApp.SPOTIFY);
+            } catch (Exception notReady) {
+              return false;
+            }
+          },
           3000);
       runOnMainSync(() -> a.startActivity(new Intent(Settings.ACTION_SETTINGS)));
       play(session, "Example Two", 1200, true);
@@ -233,7 +275,7 @@ public class DeviceChecks extends Instrumentation {
       end();
     } finally {
       session.release();
-      p.edit().remove(SpotifyAccess.SYNC).remove(SpotifyAccess.ENABLED).commit();
+      p.edit().remove(source.sync).remove(source.enabled).commit();
       runOnMainSync(
           () ->
               a.startActivity(
@@ -326,7 +368,7 @@ public class DeviceChecks extends Instrumentation {
               startActivitySync(
                   new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
       waitForIdleSync();
-      verify("installed version", () -> a.updates.version().equals("1.4.0"), 2500);
+      verify("installed version", () -> a.updates.version().equals("1.4.1"), 2500);
       verify(
           "project destination",
           () -> Rules.PROJECT_URL.equals("https://github.com/Vuks1n/Larpc"),
@@ -335,13 +377,13 @@ public class DeviceChecks extends Instrumentation {
       launch(true);
       verify("manual live after ACK", () -> current.manual && current.live != null, 45000);
       verify(
-          "handle, line, GIF, app and project buttons",
+          "handle, line, GIF and project button",
           () ->
               trace().contains("mytest")
                   && trace().contains("Testing on Android")
                   && trace().contains("large_image")
                   && trace().contains("tiktok-logo.gif")
-                  && trace().contains("TikTok via LARP RPC")
+                  && !trace().contains("TikTok via LARP RPC")
                   && trace().contains("Get LARP RPC"),
           5000);
       end();
@@ -423,7 +465,7 @@ public class DeviceChecks extends Instrumentation {
           45000);
       end();
       checkGame();
-      checkSpotify();
+      checkMusic();
       checkBrowser();
       result.append("DEVICE CHECKS PASSED\n");
     } catch (Throwable t) {

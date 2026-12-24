@@ -9,8 +9,10 @@ check_art() {
         path="selfhst/icons@main/png/$id.png"
     fi
     file="$out/$id.${path##*.}"
+    local url="https://cdn.jsdelivr.net/gh/$path"
+    if [[ "$id" == wavelet ]]; then url="https://raw.githubusercontent.com/Vuks1n/Larpc/main/app/src/main/assets/icons/wavelet.png"; fi
     curl -fsSL --retry 2 --max-time 45 --proto '=https' --proto-redir '=https' \
-        "https://cdn.jsdelivr.net/gh/$path" -o "$file"
+        "$url" -o "$file"
     kind=$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$file")
     [[ "$kind" == "${path##*.}" ]]
     frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$file")

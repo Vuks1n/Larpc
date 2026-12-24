@@ -11,24 +11,25 @@
 
 Show friends what you’re playing, watching or listening to on Discord. Pick the apps you want to share, choose a caption and preview the card before it goes live. **Sharing is off until you start it.**
 
-- **53 presets and 226 captions** for apps and games. Give other launchable apps two lines of your own.
-- **[Spotify](#show-spotify-while-discord-is-in-the-background)** shares the song and artist while Discord runs in the background.
+- **54 presets and 231 captions** for apps and games. Give other launchable apps two lines of your own.
+- **[Wavelet and Spotify](#share-music-from-wavelet-or-spotify)** can share a song, artist and playback progress while Discord runs in the background.
 - **[Roblox](#show-your-roblox-game)** can show your current experience or launch one game you choose.
 - **[Automatic or timed sharing](#choose-what-friends-see)** with a stop control in the notification.
 
 Requires Android 8.0 or above and a compatible, signed-in Discord app. Setup uses your public Discord Application ID. No Discord password or account token is needed.
 
 <p align="center">
-  <img src="docs/home.png" width="31%" alt="Previewing a TikTok activity on the home screen">
-  <img src="docs/game.png" width="31%" alt="Roblox activity with the current game title">
-  <img src="docs/spotify.png" width="31%" alt="Spotify activity with artist and playback progress">
+  <img src="docs/home.png" width="23%" alt="Previewing a TikTok activity on the home screen">
+  <img src="docs/game.png" width="23%" alt="Roblox activity with the current game title">
+  <img src="docs/wavelet.png" width="23%" alt="Wavelet activity with a track and progress bar">
+  <img src="docs/spotify.png" width="23%" alt="Spotify activity with artist and playback progress">
   <br>
   <sub>Android previews with sample activity data</sub>
 </p>
 
 ## Install and update
 
-Download **[LARP-RPC.apk](https://github.com/Vuks1n/Larpc/releases/latest/download/LARP-RPC.apk)** and open it on Android. If Android asks, allow installation from the browser or file manager you used. If you have the official v1.3.0 build, install v1.4.0 over it once to get update prompts and keep your settings.
+Download **[LARP-RPC.apk](https://github.com/Vuks1n/Larpc/releases/latest/download/LARP-RPC.apk)** and open it on Android. If Android asks, allow installation from the browser or file manager you used. If you have v1.3.0 or earlier, install the latest official APK over your existing app once to get update prompts and keep your settings.
 
 - Use the **GitHub** tab to open [Vuks1n/Larpc](https://github.com/Vuks1n/Larpc).
 - From v1.4.0, LARP RPC checks for a newer stable release when you open the app, at most once a day after a successful check. If a check fails it can retry after an hour. Turn off **Settings → App updates → Check on launch** to disable automatic checks.
@@ -44,21 +45,25 @@ Download **[LARP-RPC.apk](https://github.com/Vuks1n/Larpc/releases/latest/downlo
 
 If Discord rejects the ID, verify the number, check [Social SDK setup](https://docs.discord.com/developers/discord-social-sdk/getting-started) for your application and update Discord. Complete any applicable Discord enrollment requirements accurately. Discord controls access. A compatible client must expose the local RPC service.
 
-## Show Spotify while Discord is in the background
+## Share music from Wavelet or Spotify
 
-LARP RPC can share playback from Spotify on this Android phone. You can leave the Discord screen. The installed Discord app must still be signed in, reachable in the background and able to publish activity. If Android force-stops or restricts Discord, open it again. LARP RPC retries interrupted music connections with increasing delays.
+Select **[Wavelet](https://github.com/Vuks1n/wavelet)**, **Spotify** or both. LARP RPC reads the Android media session of the player on this phone. You can leave Discord in the background while listening. The official Discord app still needs to be signed in and able to run. If Android force-stops or restricts Discord, open it again.
 
-1. Complete Discord setup above. In LARP RPC, open **Settings → Spotify → Connect Spotify**. Allow **Notification access** for LARP RPC in Android settings, then return. Connecting enables Spotify under **My apps**. It does not start sharing.
-2. Play a song in Spotify on this phone. For a private check before sharing, tap **Check playback** in the Spotify panel. This reads the player once and shows the title and artist locally.
-3. Tap **Start Spotify sharing** to share only the current song. No Usage Access is needed for this mode. You can switch apps and leave Discord in the background. Pausing, stopping or closing the player clears the song. Skip or seek to update the activity.
-4. To keep sharing after you turn the screen off, enable **Keep sharing while locked**. This option starts off and only affects Spotify. To end the session, tap **Stop sharing** in LARP RPC or its notification.
-5. For regular **Home → Start sharing**, a playing song takes priority over enabled apps. Pause Spotify to return to the foreground app. Timed activity and **Play & share** for one Roblox game keep their own status.
+1. Complete Discord setup. Open **Settings → Wavelet → Connect Wavelet** or **Settings → Spotify → Connect Spotify**. Allow **Notification access** in Android settings, then return to LARP RPC. You grant access once for the app. Each player needs its own opt-in. Connecting does not start sharing.
+2. Start a song on this phone. Tap **Check playback** in the selected panel to privately preview its title and artist.
+3. Tap **Start Wavelet sharing** or **Start Spotify sharing** to share only that player. No Usage Access is needed for either music-only mode. Pausing, stopping or removing the player clears the song. Skip or seek to update the activity.
+4. To keep music visible with the screen off, enable **Keep sharing while locked** for that player. This starts off for both players. Tap **Stop sharing** in the app or notification to end the session.
+5. For **Home → Start sharing**, an enabled, connected player takes priority over foreground apps. If both are playing, LARP RPC uses Android’s highest-priority playing session among the two. Pause both to return to the foreground app. Timed activity and **Play & share** for one Roblox game keep their own status.
 
-The activity requests **Listening to Spotify** with the track title and the artist. When the player supplies timing, LARP RPC uses the playback position and duration. Turn off **Settings → Elapsed time** to omit them. When Spotify supplies a valid public track URI, the first button opens that track. Otherwise it opens Spotify. The APK includes the Spotify icon. It does not upload album art.
+**Wavelet** refers to the [Vuks1n music player](https://github.com/Vuks1n/wavelet) with Android package `dev.wavelet.app`. Its [playback service](https://github.com/Vuks1n/wavelet/blob/main/app/src/main/java/dev/wavelet/app/service/PlaybackService.kt) reports title, artist, duration and position. LARP RPC requests **Listening to Wavelet** with these fields and skips the explicit “Advertisement” title. The player currently supplies no public track ID. Listening on a TV alone does not create a phone media session.
 
-**Privacy.** Android grants broad [Notification access](https://developer.android.com/reference/android/service/notification/NotificationListenerService) to let an app query [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). LARP RPC requests no notification categories on supported versions, has no notification-reading callbacks and only checks player metadata for the Spotify and Spotify Lite packages. It does not request Spotify credentials, capture audio or save listening history. Spotify can expose podcasts, local track titles, advertisements or private-session tracks. Stop sharing before listening privately. To unlink, stop sharing, choose **Settings → Spotify → Disconnect Spotify** and use **Manage access** to revoke Android's separate grant. Resetting preferences cannot revoke Android permissions.
+**Spotify** and **Spotify Lite** request **Listening to Spotify** with the track title and artist. When the player supplies a valid public track URI, tap the track title to open it. The public track link goes in the activity details. Turn off **Settings → Elapsed time** to omit progress for either player. The app uses player icons and never uploads album art.
 
-**Troubleshooting.** If the private check cannot find a song, verify Notification access and play through the Spotify app on this phone. Remote playback on another device is not guaranteed. If the check finds a song and Discord shows nothing, confirm Discord is signed in, check activity privacy and allow both apps to run in the background. Discord controls the visible status. To use Discord’s own account connection, follow [Discord’s Spotify setup guide](https://support.discord.com/hc/en-us/articles/360000167212-Discord-Spotify-Connection). That feature is managed separately and may show another card when enabled alongside LARP RPC.
+**Privacy.** Android grants broad [Notification access](https://developer.android.com/reference/android/service/notification/NotificationListenerService) to let an app query [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). LARP RPC requests no notification categories on supported versions, has no notification-reading callbacks and filters players by package before reading playback metadata. It does not request music account credentials, capture audio or save listening history. Players can expose podcasts, local track titles, ads or private-session tracks. Stop sharing before listening privately.
+
+**Disconnecting.** Stop sharing, open the player’s panel and tap **Disconnect** for that player. The other player’s settings stay intact. **Manage access** opens Android settings. Revoking the system grant affects both players. Resetting preferences cannot revoke Android permissions.
+
+**Troubleshooting.** If the private check cannot find a song, verify Notification access and play through the selected player on this phone. If it finds a song and Discord shows nothing, confirm Discord is signed in, check activity privacy and allow both apps to run in the background. [Discord’s own Spotify connection](https://support.discord.com/hc/en-us/articles/360000167212-Discord-Spotify-Connection) is managed separately and may show another card when enabled alongside LARP RPC.
 
 ## Show your Roblox game
 
@@ -69,9 +74,9 @@ LARP RPC supports two ways to show your game. Finish Discord setup first. Both u
 1. Open **Settings → Roblox → Connect Roblox**. You can also tap the Roblox row under Apps and choose **Roblox games**.
 2. Tap **Sign in on Roblox**. Sign in to the same account you play on, on Roblox’s website inside Android WebView. Tap **Finish linking**. This checks that the account and presence endpoints respond and enables Roblox under My apps.
 3. **Check connection** makes a private lookup. It can show which game Roblox currently reports without publishing it.
-4. Tap **Start sharing**, review the enabled apps, grant Usage Access and confirm. Open the Roblox app and join a game. The sharing notification displays the current title after Discord acknowledges it. Ask a friend to check the artwork and buttons.
+4. Tap **Start sharing**, review the enabled apps, grant Usage Access and confirm. Open the Roblox app and join a game. The sharing notification displays the current title after Discord acknowledges it. Ask a friend to check the artwork and the **Get LARP RPC** button.
 
-When LARP RPC detects a game, it sends **Playing** as the activity type, your game title as the name and **Roblox via LARP RPC** as the description. A custom second line takes precedence over a custom caption. The automatic jokes stay in the lobby. The first button opens the public game page. A cover and small Roblox icon are included when artwork is enabled and available.
+When LARP RPC detects a game, it sends **Playing** as the activity type, your game title as the name and **Roblox via LARP RPC** as the description. A custom second line takes precedence over a custom caption. The automatic jokes stay in the lobby. The details text links to the public game page. A cover and small Roblox icon are included when artwork is enabled and available.
 
 For example, the default activity for RoChess! uses these fields.
 
@@ -80,10 +85,9 @@ For example, the default activity for RoChess! uses these fields.
 | Type | Playing |
 | Name | RoChess! |
 | Details | Roblox via LARP RPC |
-| First button | Roblox via LARP RPC |
-| Second button | Get LARP RPC |
+| Button | Get LARP RPC |
 
-**If Discord still shows the lobby caption**, keep the game open, expand the LARP RPC notification and tap **Resend as text**. The app clears the old activity, waits for the local Discord response and sends **Playing RoChess! via LARP RPC** as a single description using your actual game title. This removes artwork and buttons for this game and keeps the original timer. The action appears once per rich game activity. Allow Android notifications to use it. If Discord returns a different title or description in its response, LARP RPC tries this fallback automatically. Some clients acknowledge a request without returning any activity fields. Acknowledgment alone cannot verify what someone sees.
+**If Discord still shows the lobby caption**, keep the game open, expand the LARP RPC notification and tap **Resend as text**. The app clears the old activity, waits for the local Discord response and sends **Playing RoChess! via LARP RPC** as a single description using your actual game title. This removes the artwork and project button for this game and keeps the original timer. The action appears once per rich game activity. Allow Android notifications to use it. If Discord returns a different title or description in its response, LARP RPC tries this fallback automatically. Some clients acknowledge a request without returning any activity fields. Acknowledgment alone cannot verify what someone sees.
 
 The first game lookup gets a 10-second head start before the regular Roblox caption appears. If Roblox reports no game at first, LARP RPC checks again after four seconds up to twice. Subsequent checks normally start 15 seconds after the last lookup completes. Changing games clears the previous activity before sending the next one, so you may see a brief gap. Network delays, client caching and rate limits can add time. Leaving Roblox, locking the phone or stopping sharing ends the checks. The timer only shares the saved Roblox caption. When a game is hidden, the session expires or a lookup fails, LARP RPC falls back to the regular activity and backs off on errors. Disconnect and reconnect if your session expires.
 
@@ -100,18 +104,17 @@ This mode displays the selected title while Roblox stays in front. It cannot con
 ## Choose what friends see
 
 - **Automatic mode** uses Android Usage Access. Check **Apps → Enabled** first. TikTok, Instagram and YouTube are preselected. Nothing is sent until you start sharing. Turn off anything you don't want to broadcast. Some presets group multiple versions of one app, such as TikTok and TikTok Lite.
-- Tap **Start sharing**, review the list, grant Usage Access to LARP RPC and confirm. Allow notifications for a stop control. Open an enabled app and leave it in front for a few seconds. Going home or opening an unselected app clears foreground activity. Connected Spotify playback can continue in the background.
+- Tap **Start sharing**, review the list, grant Usage Access to LARP RPC and confirm. Allow notifications for a stop control. Open an enabled app and leave it in front for a few seconds. Going home or opening an unselected app clears foreground activity. Connected music players can continue in the background.
 - Tap an app row to edit it. Choose Playing, Watching or Listening. Type a caption, pick a fixed one or choose a new random line each session. Save it to see a local preview. If the second line is empty and there is no profile handle, the regular activity includes **via LARP RPC**. The switches control automatic sharing independently.
-- For TikTok, Instagram and ten other supported services, add a public handle or full profile URL. Check **Preview profile** before saving. The handle replaces the optional second line. LARP RPC links your handle and the first activity button to that profile. The handle is unverified. No social login or access to watch history is involved.
+- For TikTok, Instagram and ten other supported services, add a public handle or full profile URL. Check **Preview profile** before saving. The handle replaces the optional second line. Tap the handle to open that profile. LARP RPC also attaches this link to your handle on Discord. The handle is unverified. No social login or access to watch history is involved.
 - **Timed activity** publishes one saved preview for a minute, 15 minutes, 30 minutes or an hour. It works without Usage Access and continues across app switches. The automatic switches do not restrict this explicit manual action.
 - Stop with **Stop sharing** in the app or notification. Removing the task from recents requests a stop. Locking the phone clears foreground presence and ends timed activities. Music can continue if you enable **Keep sharing while locked**. Automatic monitoring can resume after unlock until you stop it.
 
-## Buttons and animation
+## Activity links and animation
 
-The preview shows the same two button labels and destinations that LARP RPC sends to Discord. Discord [shows the buttons to other people viewing your profile](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#setting-buttons). You cannot see them on your own Discord card. Tap either preview button to check its destination on your phone.
+Rich activities have one button, **Get LARP RPC**, which opens the [official GitHub repository](https://github.com/Vuks1n/Larpc). Discord [shows activity buttons to other people viewing your profile](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#setting-buttons). You may not see the button on your own Discord card.
 
-- **TikTok via LARP RPC** changes with the active app. It opens your public profile if you added one. Otherwise, it opens the service or its Play Store page. For an app outside the presets, it searches Google Play using its display name.
-- **Get LARP RPC** opens the [official GitHub repository](https://github.com/Vuks1n/Larpc), where friends can download the latest signed APK.
+The public game, track and profile links are attached to the activity text. Tap the purple game description, song title or handle in the preview to check the destination. Discord decides which links it displays on each client.
 
 TikTok, Instagram, YouTube, Discord, Twitch, Facebook and X have animated artwork. Tap the icon with sparkles on Home to preview its GIF in your browser. The [Discord Rich Presence guide](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence) covers external animated artwork and the two-button limit. Client settings and Discord's image proxy affect playback.
 
@@ -119,11 +122,11 @@ Turn off **Settings → Animated icons** to send still images only. Turn off **A
 
 ## Privacy and limitations
 
-Only enable apps you are comfortable disclosing publicly. Android grants broad usage access. LARP RPC reads recent foreground changes during automatic sharing and keeps no activity log. It stores preferences, profile handles, app choices, Application ID and captions privately on the device. Update checks request [public release metadata](https://api.github.com/repos/Vuks1n/Larpc/releases/latest) from GitHub over HTTPS. GitHub receives the connection’s IP address and an app user agent. The request sends no Discord Application ID, activity, app list, Spotify metadata or Roblox account information.
+Only enable apps you are comfortable disclosing publicly. Android grants broad usage access. LARP RPC reads recent foreground changes during automatic sharing and keeps no activity log. It stores preferences, profile handles, app choices, Application ID and captions privately on the device. Update checks request [public release metadata](https://api.github.com/repos/Vuks1n/Larpc/releases/latest) from GitHub over HTTPS. GitHub receives the connection’s IP address and an app user agent. The request sends no Discord Application ID, activity, app list, music metadata or Roblox account information.
 
 The optional Roblox features also use internet access. Roblox receives your catalog query and requests for public experience details and artwork. If linked, the Roblox web session and your account ID and username are kept locally. No microphone, contacts, location or accessibility permission is requested. Handing off a profile link opens your browser or the relevant app.
 
-The local Discord app receives the public activity fields, process ID and Application ID. Discord retrieves public artwork from jsDelivr or Roblox’s image CDN. PNGs come from [selfh.st Icons](https://github.com/selfhst/icons). The GIF links in [art.txt](app/src/main/assets/art.txt) point to specific revisions of [NapoII’s GIF collection](https://github.com/NapoII/My_gif_Icon_collection) and a [TikTok logo animation](https://github.com/tankztz/viral-asia-landing-page/blob/74bea71a87105f60917f34a4ce70b9f35533d2e3/public/images/tiktok-logo.gif). Only the URLs ship in the APK. External hosts can remove files. If Discord explicitly rejects a rich activity with a GIF, LARP RPC retries with the still icon, then text only. If Discord accepts an activity but hides an image, the app cannot detect that. Images, buttons, the displayed name and timing may vary by client.
+The local Discord app receives the public activity fields, process ID and Application ID. Discord retrieves the Wavelet icon from this repository on GitHub, Roblox game covers from Roblox’s image CDN and other artwork from jsDelivr. Other PNGs come from [selfh.st Icons](https://github.com/selfhst/icons). The GIF links in [art.txt](app/src/main/assets/art.txt) point to specific revisions of [NapoII’s GIF collection](https://github.com/NapoII/My_gif_Icon_collection) and a [TikTok logo animation](https://github.com/tankztz/viral-asia-landing-page/blob/74bea71a87105f60917f34a4ce70b9f35533d2e3/public/images/tiktok-logo.gif). Only the URLs ship in the APK. External hosts can remove files. If Discord explicitly rejects a rich activity with a GIF, LARP RPC retries with the still icon, then text only. If Discord accepts an activity but hides an image, the app cannot detect that. Images, buttons, the displayed name and timing may vary by client.
 
 Discord [supports Android Rich Presence](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#rich-presence-without-authentication). This independent app uses an open-source Android Binder interface to the installed client's service. Discord does not publish that interface as a stable API. An update could change or remove it. The APK contains no proprietary Social SDK binary. It does not automate your Discord account through the Gateway.
 
@@ -153,7 +156,9 @@ The signed release is `dist/LARP-RPC.apk`. The build verifies the APK signature 
 - For Android Binder, media session and usage detection tests, use a fresh, disposable emulator with no personal data. The separate `app.larp.testrig` APK contains an isolated test responder, a silent synthetic media session and an offline WebView check. The script temporarily grants the test package Usage Access and Notification access, then removes both grants on exit. Only the test package logs synthetic payloads.
 
 ```sh
-LARP_TEST_BUILD=yes ./build.sh
+LARP_TEST_BUILD=yes LARP_TEST_PLAYER=wavelet ./build.sh
+ANDROID_SERIAL=emulator-5554 ./tests/device.sh
+LARP_TEST_BUILD=yes LARP_TEST_PLAYER=spotify ./build.sh
 ANDROID_SERIAL=emulator-5554 ./tests/device.sh
 ```
 

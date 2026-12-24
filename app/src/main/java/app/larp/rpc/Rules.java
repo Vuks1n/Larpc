@@ -1,7 +1,6 @@
 package app.larp.rpc;
 
 import java.io.*;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.json.*;
@@ -188,12 +187,37 @@ final class Rules {
     return s;
   }
 
+  enum MusicApp {
+    SPOTIFY("spotify", "Spotify"),
+    WAVELET("wavelet", "Wavelet");
+    final String id, title, sync, enabled, locked;
+
+    MusicApp(String id, String title) {
+      this.id = id;
+      this.title = title;
+      this.sync = id + ".sync";
+      this.enabled = "on." + id;
+      this.locked = id + ".locked";
+    }
+
+    static MusicApp of(String id) {
+      for (MusicApp app : values()) if (app.id.equals(id)) return app;
+      return null;
+    }
+  }
+
   /** Immutable, minimal snapshot of playback. No account data, local paths or cover files. */
   static final class Song {
+    final MusicApp player;
     final String title, artist, link;
     final long start, end;
 
     Song(String title, String artist, String id, long start, long duration) {
+      this(MusicApp.SPOTIFY, title, artist, id, start, duration);
+    }
+
+    Song(MusicApp player, String title, String artist, String id, long start, long duration) {
+      this.player = Objects.requireNonNull(player);
       this.title = clean(title, 120);
       this.artist = clean(artist, 100);
       this.link = publicTrack(id);
@@ -212,6 +236,7 @@ final class Rules {
 
     boolean samePlayback(Song other, boolean timer) {
       return other != null
+          && player == other.player
           && title.equals(other.title)
           && artist.equals(other.artist)
           && link.equals(other.link)
@@ -272,13 +297,6 @@ final class Rules {
       animated = art && animate && e.animation != null;
     }
 
-    String appButton() {
-      String suffix = " via LARP RPC";
-      String title = clean(entry.name, 32 - suffix.length());
-      if (title.length() < entry.name.length()) title = clean(title, 31 - suffix.length()) + "…";
-      return title + suffix;
-    }
-
     Presence playing(Roblox.Game selected) {
       if (selected == null || !entry.id.equals("roblox")) return this;
       return new Presence(
@@ -294,52 +312,21 @@ final class Rules {
           null);
     }
 
-    static Presence listening(Entry spotify, Song song, boolean showTime, boolean showArt) {
-      if (!"spotify".equals(spotify.id) || song == null || song.title.isEmpty())
-        throw new IllegalArgumentException("Expected Spotify playback");
+    static Presence listening(Entry entry, Song song, boolean showTime, boolean showArt) {
+      if (song == null || !song.player.id.equals(entry.id) || song.title.isEmpty())
+        throw new IllegalArgumentException("Expected playback from the selected player");
       return new Presence(
-          spotify, 2, song.title, "", showTime ? song.start : 0, showArt, "", false, null, song);
+          entry, 2, song.title, "", showTime ? song.start : 0, showArt, "", false, null, song);
     }
 
-    String appUrl() {
-      if (song != null && !song.link.isEmpty()) return song.link;
+    String detailsUrl() {
       if (game != null) return game.url();
-      if (!handle.isEmpty() && !profileBase(entry.id).isEmpty())
-        return profileBase(entry.id) + handle;
-      switch (entry.id) {
-        case "roblox":
-          return "https://www.roblox.com/";
-        case "tiktok":
-          return "https://www.tiktok.com/";
-        case "instagram":
-          return "https://www.instagram.com/";
-        case "youtube":
-          return "https://www.youtube.com/";
-        case "discord":
-          return "https://discord.com/";
-        case "twitch":
-          return "https://www.twitch.tv/";
-        case "spotify":
-          return "https://open.spotify.com/";
-        case "x":
-          return "https://x.com/";
-        case "facebook":
-          return "https://www.facebook.com/";
-        case "fortnite":
-          return "https://www.fortnite.com/";
-        case "valorant":
-          return "https://playvalorant.com/";
-      }
-      if (!entry.id.startsWith("pkg.")) {
-        return "https://play.google.com/store/apps/details?id=" + entry.packages[0];
-      }
-      // Never send the device-specific package name for a user-added app.
-      try {
-        return "https://play.google.com/store/search?c=apps&q="
-            + URLEncoder.encode(entry.name, "UTF-8");
-      } catch (UnsupportedEncodingException impossible) {
-        throw new AssertionError(impossible);
-      }
+      return song == null ? "" : song.link;
+    }
+
+    String stateUrl() {
+      String base = profileBase(entry.id);
+      return handle.isEmpty() || base.isEmpty() ? "" : base + handle;
     }
 
     Presence still() {
@@ -365,7 +352,8 @@ final class Rules {
     // activity name or hides the secondary line. A title is at most 100 UTF-16 units.
     String details(boolean basic) {
       if (song != null) return caption.length() < 2 ? "♪ " + caption : caption;
-      if (game != null) return basic ? "Playing " + game.title + " via LARP RPC" : appButton();
+      if (game != null)
+        return basic ? "Playing " + game.title + " via LARP RPC" : "Roblox via LARP RPC";
       return basic ? activityName(true) : caption;
     }
 
@@ -374,7 +362,7 @@ final class Rules {
         return song.artist.isEmpty() ? "via LARP RPC" : song.artist + "  ·  via LARP RPC";
       if (game != null) return extra;
       if (basic) return caption;
-      if (!handle.isEmpty() && !profileBase(entry.id).isEmpty()) return "@" + handle;
+      if (!stateUrl().isEmpty()) return "@" + handle;
       return extra.isEmpty() ? "via LARP RPC" : extra;
     }
 
@@ -387,27 +375,27 @@ final class Rules {
       String second = state(basic);
       if (!second.isEmpty()) a.put("state", second);
       if (!basic) {
-        if (game != null) a.put("details_url", game.url());
-        if (song != null && !song.link.isEmpty()) a.put("details_url", song.link);
-        if (!handle.isEmpty() && !profileBase(entry.id).isEmpty()) a.put("state_url", appUrl());
+        String detailsLink = detailsUrl(), stateLink = stateUrl();
+        if (!detailsLink.isEmpty()) a.put("details_url", detailsLink);
+        if (!stateLink.isEmpty()) a.put("state_url", stateLink);
         a.put(
             "buttons",
-            new JSONArray()
-                .put(new JSONObject().put("label", appButton()).put("url", appUrl()))
-                .put(new JSONObject().put("label", GET_LABEL).put("url", PROJECT_URL)));
+            new JSONArray().put(new JSONObject().put("label", GET_LABEL).put("url", PROJECT_URL)));
         if (art) {
           String icon =
               animated
                   ? entry.animation
-                  : ICON_HOST + "selfhst/icons@main/png/" + entry.id + ".png";
+                  : "wavelet".equals(entry.id)
+                      ? "https://raw.githubusercontent.com/Vuks1n/Larpc/main/app/src/main/assets/icons/wavelet.png"
+                      : ICON_HOST + "selfhst/icons@main/png/" + entry.id + ".png";
           JSONObject assets =
-              new JSONObject().put("large_image", icon).put("large_text", appButton());
+              new JSONObject().put("large_image", icon).put("large_text", entry.name);
           if (game != null && !game.icon.isEmpty()) {
             assets
                 .put("large_image", game.icon)
                 .put("large_text", game.details())
                 .put("small_image", icon)
-                .put("small_text", "Roblox via LARP RPC");
+                .put("small_text", entry.name);
           }
           a.put("assets", assets);
         }

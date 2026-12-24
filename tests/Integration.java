@@ -151,13 +151,15 @@ public class Integration {
   static final class Player implements PresenceService.MusicSource {
     volatile boolean access = true, closed;
     volatile Rules.Song song;
+    java.util.EnumSet<Rules.MusicApp> allowed;
     int reads;
 
     public boolean granted() {
       return access;
     }
 
-    public Rules.Song read() {
+    public Rules.Song read(java.util.EnumSet<Rules.MusicApp> allowed) {
+      this.allowed = allowed.clone();
       reads++;
       return song;
     }
@@ -172,11 +174,12 @@ public class Integration {
     svc.newMusic = () -> player;
     Data.prefs(app)
         .edit()
-        .putBoolean(SpotifyAccess.SYNC, true)
-        .putBoolean(SpotifyAccess.ENABLED, true)
-        .putBoolean(SpotifyAccess.LOCKED, locked)
+        .putBoolean(Rules.MusicApp.SPOTIFY.sync, true)
+        .putBoolean(Rules.MusicApp.SPOTIFY.enabled, true)
+        .putBoolean(Rules.MusicApp.SPOTIFY.locked, locked)
         .commit();
-    svc.onStartCommand(new Intent(RUN).putExtra(SPOTIFY_ONLY, only), 0, 1);
+    svc.onStartCommand(
+        only ? new Intent(RUN).putExtra(PLAYER_ONLY, "spotify") : new Intent(RUN), 0, 1);
     return player;
   }
 
@@ -187,6 +190,102 @@ public class Integration {
         "spotify:track:0123456789ABCDEFGHIJKL",
         System.currentTimeMillis() - position,
         211000);
+  }
+
+  @Test
+  public void waveletMetadataAndAdBreak() throws Exception {
+    // dev.wavelet.app PlaybackService reports milliseconds, no track URI and an explicit ad label.
+    MediaMetadata meta =
+        new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, "A new song")
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, "Wavelet Artist")
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, "Do not send")
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, 210000)
+            .build();
+    PlaybackState playing =
+        new PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 22000, 1f, 4000).build();
+    Rules.Song s = MusicReader.snapshot("dev.wavelet.app", meta, playing, 1000000, 5500);
+    assertEquals(Rules.MusicApp.WAVELET, s.player);
+    assertEquals("A new song", s.title);
+    assertEquals("Wavelet Artist", s.artist);
+    assertEquals("", s.link);
+    assertEquals(976500, s.start);
+    assertEquals(1186500, s.end);
+    assertNull(MusicReader.snapshot("dev.wavelet.app.debug", meta, playing, 1000000, 5500));
+    assertNull(
+        MusicReader.snapshot(
+            "dev.wavelet.app",
+            new MediaMetadata.Builder(meta)
+                .putString(MediaMetadata.METADATA_KEY_TITLE, "Advertisement")
+                .build(),
+            playing,
+            1000000,
+            5500));
+    assertNull(
+        MusicReader.snapshot(
+            "dev.wavelet.app",
+            meta,
+            new PlaybackState.Builder()
+                .setState(PlaybackState.STATE_PAUSED, 22000, 0f, 4000)
+                .build(),
+            1000000,
+            5500));
+  }
+
+  @Test
+  public void waveletOnlyRespectsSelectionAndLock() throws Exception {
+    Player p = new Player();
+    svc.newMusic = () -> p;
+    Rules.MusicApp wave = Rules.MusicApp.WAVELET;
+    Data.prefs(app)
+        .edit()
+        .putBoolean(wave.sync, true)
+        .putBoolean(wave.enabled, true)
+        .putBoolean(Rules.MusicApp.SPOTIFY.sync, true)
+        .putBoolean(Rules.MusicApp.SPOTIFY.enabled, true)
+        .putBoolean(Rules.MusicApp.SPOTIFY.locked, true)
+        .commit();
+    svc.onStartCommand(new Intent(RUN).putExtra(PLAYER_ONLY, wave.id), 0, 1);
+    require("Ready");
+    p.song = song("Wrong player", 10000);
+    advance(5000);
+    assertEquals(java.util.EnumSet.of(wave), p.allowed);
+    assertTrue(frames.isEmpty());
+    p.song =
+        new Rules.Song(
+            wave, "Wavelet track", "Artist", "", System.currentTimeMillis() - 23000, 210000);
+    advance(5200);
+    require("Live");
+    assertEquals("Wavelet", sent(0).getString("name"));
+    assertEquals("Wavelet track", sent(0).getString("details"));
+    assertFalse(sent(0).has("details_url"));
+    assertEquals(1, sent(0).getJSONArray("buttons").length());
+    shadowOf(app.getSystemService(PowerManager.class)).setIsInteractive(false);
+    app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_OFF));
+    advance(5500);
+    require("Ready");
+    assertTrue(p.closed);
+    assertNull(sent(1));
+  }
+
+  @Test
+  public void switchPlayersDuringSameSong() throws Exception {
+    Rules.MusicApp wave = Rules.MusicApp.WAVELET;
+    Data.prefs(app).edit().putBoolean(wave.sync, true).putBoolean(wave.enabled, true).commit();
+    Player p = spotify(false, false);
+    require("Ready");
+    Rules.Song first = song("Repeat", 10000);
+    p.song = first;
+    advance(4500);
+    assertEquals("Spotify", sent(0).getString("name"));
+    assertEquals(java.util.EnumSet.allOf(Rules.MusicApp.class), p.allowed);
+    p.song = new Rules.Song(wave, first.title, first.artist, first.link, first.start, 211000);
+    advance(5500);
+    assertEquals("Wavelet", sent(1).getString("name"));
+    Data.prefs(app).edit().putBoolean(wave.enabled, false).commit();
+    advance(5500);
+    assertNull(sent(2));
+    assertEquals(java.util.EnumSet.of(Rules.MusicApp.SPOTIFY), p.allowed);
   }
 
   @Test
@@ -204,11 +303,11 @@ public class Integration {
         new PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 10000, 1f, 4000).build();
     PlaybackState paused =
         new PlaybackState.Builder().setState(PlaybackState.STATE_PAUSED, 10000, 0f, 4000).build();
-    assertNull(SpotifyReader.snapshot("com.spotify.music.fake", meta, playing, 1000000, 5500));
-    assertNull(SpotifyReader.snapshot("com.spotify.music", meta, paused, 1000000, 5500));
-    assertNull(SpotifyReader.snapshot("com.spotify.music", null, playing, 1000000, 5500));
-    assertNull(SpotifyReader.snapshot("com.spotify.music", meta, playing, 1000000, 500000));
-    Rules.Song track = SpotifyReader.snapshot("com.spotify.music", meta, playing, 1000000, 5500);
+    assertNull(MusicReader.snapshot("com.spotify.music.fake", meta, playing, 1000000, 5500));
+    assertNull(MusicReader.snapshot("com.spotify.music", meta, paused, 1000000, 5500));
+    assertNull(MusicReader.snapshot("com.spotify.music", null, playing, 1000000, 5500));
+    assertNull(MusicReader.snapshot("com.spotify.music", meta, playing, 1000000, 500000));
+    Rules.Song track = MusicReader.snapshot("com.spotify.music", meta, playing, 1000000, 5500);
     assertEquals("A track", track.title);
     assertEquals("Someone", track.artist);
     assertEquals(988500, track.start);
@@ -220,7 +319,7 @@ public class Integration {
             .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, "Alternate artist")
             .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, "file:///private")
             .build();
-    track = SpotifyReader.snapshot("com.spotify.lite", fallback, playing, 1000000, 5500);
+    track = MusicReader.snapshot("com.spotify.lite", fallback, playing, 1000000, 5500);
     assertEquals("Alternate title", track.title);
     assertEquals("Alternate artist", track.artist);
     assertTrue(track.link.isEmpty());
@@ -249,7 +348,7 @@ public class Integration {
         () -> {
           throw new AssertionError("Reader used without opt-in");
         };
-    Data.prefs(app).edit().putBoolean(SpotifyAccess.ENABLED, true).commit();
+    Data.prefs(app).edit().putBoolean(Rules.MusicApp.SPOTIFY.enabled, true).commit();
     svc.onStartCommand(new Intent(RUN), 0, 1);
     require("Ready");
     add("com.spotify.music", 1);
@@ -266,7 +365,7 @@ public class Integration {
     require("Ready");
     add("com.zhiliaoapp.musically", 1);
     advance(5000);
-    assertTrue(current.spotifyOnly);
+    assertEquals(Rules.MusicApp.SPOTIFY, current.musicOnly);
     assertTrue(frames.isEmpty());
     player.song = song("First track", 25000);
     advance(4800);
@@ -326,7 +425,7 @@ public class Integration {
     advance(4900);
     require("Live");
     assertEquals("New song while locked", sent(1).getString("details"));
-    Data.prefs(app).edit().putBoolean(SpotifyAccess.ENABLED, false).commit();
+    Data.prefs(app).edit().putBoolean(Rules.MusicApp.SPOTIFY.enabled, false).commit();
     advance(5000);
     require("Offline");
   }
@@ -375,8 +474,8 @@ public class Integration {
   public void timedActivityDoesNotReadPlayer() throws Exception {
     Data.prefs(app)
         .edit()
-        .putBoolean(SpotifyAccess.SYNC, true)
-        .putBoolean(SpotifyAccess.ENABLED, true)
+        .putBoolean(Rules.MusicApp.SPOTIFY.sync, true)
+        .putBoolean(Rules.MusicApp.SPOTIFY.enabled, true)
         .commit();
     svc.newMusic =
         () -> {
@@ -441,7 +540,12 @@ public class Integration {
     assertEquals(0, sent(0).getInt("type"));
     assertEquals("Roblox via LARP RPC", sent(0).getString("details"));
     assertFalse(sent(0).has("state"));
-    assertEquals(CHESS.url(), sent(0).getJSONArray("buttons").getJSONObject(0).getString("url"));
+    assertEquals(CHESS.url(), sent(0).getString("details_url"));
+    assertEquals(1, sent(0).getJSONArray("buttons").length());
+    assertEquals(
+        "Get LARP RPC", sent(0).getJSONArray("buttons").getJSONObject(0).getString("label"));
+    assertEquals(
+        Rules.PROJECT_URL, sent(0).getJSONArray("buttons").getJSONObject(0).getString("url"));
     long start = current.live.start;
     int size = frames.size();
     monitor.sink.accept(CHESS);

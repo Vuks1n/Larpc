@@ -3,6 +3,7 @@ instagram|3|Instagram|com.instagram.android,com.instagram.lite|Sending reels ins
 youtube|3|YouTube|com.google.android.youtube,app.revanced.android.youtube|One tutorial deep, zero progress|Watching a guy restore a rusty spoon|Letting autoplay raise me|Part 6 of a 9-hour video essay|Came for the fix, stayed for the lore|Becoming an expert at 2 AM
 discord|0|Discord|com.discord|Muted for the entire call|Typing… deleting… typing…|Hanging out in an empty VC|Reading 400 messages for one ping|My mic was on the whole time|Lurking with intent
 spotify|2|Spotify|com.spotify.music,com.spotify.lite|Same song, different crisis|Curating a soundtrack for the bus|Skipping my own playlist|One track doing all the heavy lifting|Giving the neighbors a concert
+wavelet|2|Wavelet|dev.wavelet.app|Replaying the part that hits|One song away from a new personality|Giving the bass a second opinion|Taking the scenic route through my queue|Pretending the bus has a soundtrack
 roblox|0|Roblox|com.roblox.client|Paying rent in Robux|Obby checkpoint 1, attempt 84|Dressed better here than in real life|Getting humbled by a default avatar|Clocking in for another unpaid tycoon shift
 minecraft|0|Minecraft|com.mojang.minecraftpe,com.mojang.minecrafttrialpe|Building a dirt mansion|Lost with a full inventory|The bed was right here|Mining straight down for science|Two diamonds and a bad feeling
 brawlstars|0|Brawl Stars|com.supercell.brawlstars|Blaming the randoms again|One more game to break even|All aim, no gems|Spinning instead of defending|The bush had other plans

@@ -29,10 +29,14 @@ if [[ "${LARP_TEST_BUILD:-}" = yes ]]; then
     sed -i '/\/Discord.java$/d' "$out/sources"
     sed 's/DISCORD_PACKAGE *= *"com[.]discord"/DISCORD_PACKAGE="app.larp.testrig"/' "$src/java/app/larp/rpc/Discord.java" > "$out/Discord.java"
     echo "$out/Discord.java" >> "$out/sources"
-    # Accept a silent MediaSession from this disposable fixture instead of the real Spotify player.
-    sed -i '/\/SpotifyReader.java$/d' "$out/sources"
-    sed 's/APP *= *"com[.]spotify[.]music"/APP="app.larp.testrig"/' "$src/java/app/larp/rpc/SpotifyReader.java" > "$out/SpotifyReader.java"
-    echo "$out/SpotifyReader.java" >> "$out/sources"
+    # Let the isolated fixture simulate exactly one of the supported media players.
+    sed -i '/\/MusicReader.java$/d' "$out/sources"
+    if [[ "${LARP_TEST_PLAYER:-spotify}" == wavelet ]]; then
+        sed 's/WAVELET *= *"dev[.]wavelet[.]app"/WAVELET="app.larp.testrig"/' "$src/java/app/larp/rpc/MusicReader.java" > "$out/MusicReader.java"
+    else
+        sed 's/APP *= *"com[.]spotify[.]music"/APP="app.larp.testrig"/' "$src/java/app/larp/rpc/MusicReader.java" > "$out/MusicReader.java"
+    fi
+    echo "$out/MusicReader.java" >> "$out/sources"
     echo tests/DeviceChecks.java >> "$out/sources"
     echo tests/LocalService.java >> "$out/sources"
     file="dist/fixture-client.apk"

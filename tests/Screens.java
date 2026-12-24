@@ -130,15 +130,16 @@ public class Screens {
       a.dismiss();
       a.prefs
           .edit()
-          .putBoolean(SpotifyAccess.SYNC, true)
-          .putBoolean(SpotifyAccess.ENABLED, true)
+          .putBoolean(Rules.MusicApp.SPOTIFY.sync, true)
+          .putBoolean(Rules.MusicApp.SPOTIFY.enabled, true)
           .commit();
       shadowOf(a.getSystemService(android.app.NotificationManager.class))
           .setNotificationListenerAccessGranted(SpotifyAccess.component(a), true);
       a.spotify.open();
       snap(a.dialog.findViewById(android.R.id.content), "spotify-settings", 1200, 2430);
       a.dismiss();
-      PresenceService.current = new PresenceService.State(true, "Ready", "", null, 0, true);
+      PresenceService.current =
+          new PresenceService.State(true, "Ready", "", null, 0, Rules.MusicApp.SPOTIFY);
       a.go(0);
       snap(screen, "spotify-waiting", 1200, 2592);
       Rules.Song song =
@@ -146,10 +147,35 @@ public class Screens {
               "Night Bus Home", "Nova Transit", "", System.currentTimeMillis() - 76000L, 218000);
       Rules.Presence music =
           Rules.Presence.listening(Data.library(a).entries.get("spotify"), song, true, true);
-      PresenceService.current = new PresenceService.State(true, "Live", "", music, 0, true);
+      PresenceService.current =
+          new PresenceService.State(true, "Live", "", music, 0, Rules.MusicApp.SPOTIFY);
       a.go(0);
       snap(screen, "spotify", 1200, 2592);
       snap(screen, "spotify-small", 960, 1740);
+      PresenceService.current = before;
+      a.go(2);
+      a.wavelet.open();
+      snap(a.dialog.findViewById(android.R.id.content), "wavelet-connect", 1200, 2430);
+      a.dismiss();
+      Rules.MusicApp source = Rules.MusicApp.WAVELET;
+      a.prefs.edit().putBoolean(source.sync, true).putBoolean(source.enabled, true).commit();
+      a.wavelet.open();
+      snap(a.dialog.findViewById(android.R.id.content), "wavelet-settings", 1200, 2430);
+      a.dismiss();
+      Rules.Song wave =
+          new Rules.Song(
+              source,
+              "Last Train North",
+              "Juniper Lane",
+              "",
+              System.currentTimeMillis() - 47000L,
+              192000);
+      Rules.Presence liveMusic =
+          Rules.Presence.listening(Data.library(a).entries.get("wavelet"), wave, true, true);
+      PresenceService.current = new PresenceService.State(true, "Live", "", liveMusic, 0, source);
+      a.go(0);
+      snap(screen, "wavelet", 1200, 2592);
+      snap(screen, "wavelet-small", 960, 1740);
     } finally {
       PresenceService.current = before;
     }

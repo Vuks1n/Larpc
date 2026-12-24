@@ -10,3 +10,27 @@ TikTok logo animation hosted in tankztz/viral-asia-landing-page
 https://github.com/tankztz/viral-asia-landing-page/blob/74bea71a87105f60917f34a4ce70b9f35533d2e3/public/images/tiktok-logo.gif
 Instagram, YouTube, Twitch, X, Facebook and Discord animations from NapoII's GIF collection (GPL-3.0)
 https://github.com/NapoII/My_gif_Icon_collection/tree/4acc9bd24d8a1d0c050d602ed236af08a7780c91
+
+Wavelet icon from https://github.com/Vuks1n/wavelet/blob/main/docs/logo.svg
+
+MIT License
+
+Copyright (c) 2026 Vuk
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

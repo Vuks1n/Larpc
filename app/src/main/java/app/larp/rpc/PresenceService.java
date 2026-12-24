@@ -7,28 +7,30 @@ import android.app.usage.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
 import android.os.*;
+import java.util.EnumSet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class PresenceService extends Service implements Discord.Updates {
   static final String STOP = "app.larp.rpc.STOP", RUN = "app.larp.rpc.RUN";
-  static final String SPOTIFY_ONLY = "app.larp.rpc.SPOTIFY_ONLY";
+  static final String PLAYER_ONLY = "app.larp.rpc.PLAYER_ONLY";
   static final String RESEND = "app.larp.rpc.RESEND_GAME_TEXT";
   static final String CHANNEL = "sharing";
   static final int NOTICE = 23;
 
   static final class State {
-    final boolean running, manual, spotifyOnly;
+    final boolean running, manual;
+    final MusicApp musicOnly;
     final String status, issue;
     final long until;
     final Presence live;
 
     State(boolean run, String stat, String warn, Presence value, long end) {
-      this(run, stat, warn, value, end, false);
+      this(run, stat, warn, value, end, null);
     }
 
-    State(boolean run, String stat, String warn, Presence value, long end, boolean music) {
-      spotifyOnly = music;
+    State(boolean run, String stat, String warn, Presence value, long end, MusicApp music) {
+      musicOnly = music;
       running = run;
       status = stat;
       issue = warn;
@@ -52,14 +54,14 @@ public final class PresenceService extends Service implements Discord.Updates {
   interface MusicSource {
     boolean granted();
 
-    Song read();
+    Song read(EnumSet<MusicApp> allowed);
 
     void close();
   }
 
-  private boolean spotifyOnly;
+  private MusicApp musicOnly;
   private MusicSource music;
-  Supplier<MusicSource> newMusic = () -> new SpotifyReader(this, worker, this::onPlayback);
+  Supplier<MusicSource> newMusic = () -> new MusicReader(this, worker, this::onPlayback);
 
   private void onPlayback() {
     if (done || music == null) return;
@@ -72,29 +74,33 @@ public final class PresenceService extends Service implements Discord.Updates {
     music = null;
   }
 
-  private boolean syncEnabled() {
-    return prefs.getBoolean(SpotifyAccess.SYNC, false)
-        && prefs.getBoolean(SpotifyAccess.ENABLED, false);
+  private EnumSet<MusicApp> players(boolean unlocked) {
+    EnumSet<MusicApp> allowed = EnumSet.noneOf(MusicApp.class);
+    for (MusicApp app : MusicApp.values()) {
+      if ((musicOnly == null || musicOnly == app)
+          && SpotifyAccess.enabled(prefs, app)
+          && (unlocked || prefs.getBoolean(app.locked, false))) allowed.add(app);
+    }
+    return allowed;
   }
 
-  private boolean playSpotify(boolean unlocked) {
-    if (!syncEnabled()) {
+  private boolean playMusic(boolean unlocked) {
+    EnumSet<MusicApp> allowed = players(unlocked);
+    if (allowed.isEmpty()) {
       stopMusic();
-      if (spotifyOnly) finish("");
-      return false;
-    }
-    if (!unlocked && !prefs.getBoolean(SpotifyAccess.LOCKED, false)) {
-      stopMusic();
+      if (musicOnly != null && !SpotifyAccess.enabled(prefs, musicOnly)) finish("");
       return false;
     }
     if (music == null) music = newMusic.get();
     if (!music.granted()) {
       stopMusic();
-      if (spotifyOnly) finish("Allow Notification access under Settings → Spotify to share music.");
+      if (musicOnly != null)
+        finish(
+            "Allow Notification access under Settings → " + musicOnly.title + " to share music.");
       return false;
     }
-    Song song = music.read();
-    if (song == null) return false;
+    Song song = music.read(allowed);
+    if (song == null || !allowed.contains(song.player)) return false;
     boolean timer = prefs.getBoolean("timer", true);
     boolean art = prefs.getBoolean("art", true);
     if (target != null
@@ -103,7 +109,7 @@ public final class PresenceService extends Service implements Discord.Updates {
         && (target.start > 0) == (timer && song.start > 0)
         && song.samePlayback(target.song, timer)) return true;
     if (target != null && target.song == null) change(null);
-    target = Presence.listening(Data.library(this).entries.get("spotify"), song, timer, art);
+    target = Presence.listening(Data.library(this).entries.get(song.player.id), song, timer, art);
     discord.set(target);
     return true;
   }
@@ -135,7 +141,7 @@ public final class PresenceService extends Service implements Discord.Updates {
                   since = cursor = System.currentTimeMillis();
                   focus.reset();
                   if (until != 0 || oneGame) finish("");
-                  else if (!playSpotify(false) && !done) change(null);
+                  else if (!playMusic(false) && !done) change(null);
                 });
         }
       };
@@ -159,11 +165,11 @@ public final class PresenceService extends Service implements Discord.Updates {
               }
               change(pinned);
             } else {
-              if (!spotifyOnly && !Data.usageGranted(PresenceService.this)) {
+              if (musicOnly == null && !Data.usageGranted(PresenceService.this)) {
                 finish("Usage Access was turned off.");
                 return;
               }
-              Entry foreground = unlocked && !spotifyOnly ? foreground() : null;
+              Entry foreground = unlocked && musicOnly == null ? foreground() : null;
               if (oneGame) {
                 if (!unlocked
                     || (foreground == null
@@ -175,10 +181,11 @@ public final class PresenceService extends Service implements Discord.Updates {
                 }
                 if (foreground != null) entered = true;
               }
-              if (oneGame || !playSpotify(unlocked)) {
+              if (oneGame || !playMusic(unlocked)) {
                 if (done) return;
-                // A paused or unavailable player must not publish the saved Spotify joke.
-                if (foreground != null && "spotify".equals(foreground.id) && syncEnabled())
+                // A paused or unavailable player must not publish the saved caption for the
+                // connected app.
+                if (foreground != null && SpotifyAccess.enabled(prefs, MusicApp.of(foreground.id)))
                   foreground = null;
                 change(foreground);
               }
@@ -187,11 +194,11 @@ public final class PresenceService extends Service implements Discord.Updates {
                 since = cursor = System.currentTimeMillis();
               }
             }
-            worker.postDelayed(this, spotifyOnly ? 4000 : unlocked ? 1550 : 4000);
+            worker.postDelayed(this, musicOnly != null ? 4000 : unlocked ? 1550 : 4000);
           } catch (RuntimeException exc) {
             finish(
-                spotifyOnly
-                    ? "Couldn’t read Spotify. Check Notification access."
+                musicOnly != null
+                    ? "Couldn’t read " + musicOnly.title + ". Check Notification access."
                     : "Couldn’t read app activity. Check Android Usage Access.");
           }
         }
@@ -362,7 +369,11 @@ public final class PresenceService extends Service implements Discord.Updates {
     if (started || done) return START_NOT_STICKY;
     started = true;
     oneGame = intent.hasExtra(ONE_GAME);
-    spotifyOnly = !oneGame && intent.getBooleanExtra(SPOTIFY_ONLY, false);
+    musicOnly = oneGame ? null : MusicApp.of(intent.getStringExtra(PLAYER_ONLY));
+    if (!oneGame && intent.hasExtra(PLAYER_ONLY) && musicOnly == null) {
+      finish("Choose a supported music player.");
+      return START_NOT_STICKY;
+    }
     if (oneGame) {
       launchDeadline = SystemClock.elapsedRealtime() + 60000L;
       try {
@@ -378,12 +389,12 @@ public final class PresenceService extends Service implements Discord.Updates {
         return START_NOT_STICKY;
       }
     }
-    final String pin = oneGame || spotifyOnly ? null : intent.getStringExtra("pin");
+    final String pin = oneGame || musicOnly != null ? null : intent.getStringExtra("pin");
     int seconds = intent.getIntExtra("seconds", 0);
     long startMono = SystemClock.elapsedRealtime();
     until = pin == null ? 0 : startMono + Math.max(30, Math.min(7200, seconds)) * 1000L;
     since = cursor = System.currentTimeMillis();
-    current = new State(true, "Connecting", "", null, until, spotifyOnly);
+    current = new State(true, "Connecting", "", null, until, musicOnly);
     try {
       Notification n = notice(current);
       if (Build.VERSION.SDK_INT >= 34)
@@ -409,7 +420,8 @@ public final class PresenceService extends Service implements Discord.Updates {
             }
           }
           discord = new Discord(this, worker, client, this);
-          discord.musicSession = spotifyOnly || (pin == null && !oneGame && syncEnabled());
+          discord.musicSession =
+              musicOnly != null || (pin == null && !oneGame && !players(true).isEmpty());
           discord.open();
           if (!done) tick.run();
         });
@@ -420,7 +432,7 @@ public final class PresenceService extends Service implements Discord.Updates {
   public void status(String state, Presence value, String note) {
     if (done) return;
     if (gameTimeout != null && "Ready".equals(state)) state = "Checking game";
-    State s = new State(true, state, note, value, until, spotifyOnly);
+    State s = new State(true, state, note, value, until, musicOnly);
     current = s;
     try {
       getSystemService(NotificationManager.class).notify(NOTICE, notice(s));
@@ -457,8 +469,8 @@ public final class PresenceService extends Service implements Discord.Updates {
                 ? s.live.caption + "  ·  " + s.live.song.artist
                 : s.live.entry.name + "  ·  " + s.live.caption)
             : s.status.equals("Ready")
-                ? (s.spotifyOnly
-                    ? "Waiting for Spotify playback"
+                ? (s.musicOnly != null
+                    ? "Waiting for " + s.musicOnly.title + " playback"
                     : oneGame ? "Waiting for Roblox" : "Waiting for a selected app")
                 : s.status + "…";
     Notification.Builder b =

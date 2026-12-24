@@ -6,11 +6,14 @@ import android.content.Context;
 import android.media.MediaMetadata;
 import android.media.session.*;
 import android.os.*;
+import java.util.EnumSet;
 import java.util.List;
 
-/** Only attach metadata callbacks to the Spotify player, on the sharing worker. */
-final class SpotifyReader implements PresenceService.MusicSource {
-  static final String APP = "com.spotify.music", LITE = "com.spotify.lite";
+/** Read only explicitly enabled players, on the sharing worker. */
+final class MusicReader implements PresenceService.MusicSource {
+  static final String APP = "com.spotify.music",
+      LITE = "com.spotify.lite",
+      WAVELET = "dev.wavelet.app";
   private final Context context;
   private final Handler worker;
   private final MediaSessionManager manager;
@@ -18,6 +21,7 @@ final class SpotifyReader implements PresenceService.MusicSource {
   private boolean observing, closed;
   private MediaController player;
   private long nextScan;
+  private EnumSet<MusicApp> watching = EnumSet.noneOf(MusicApp.class);
   private final MediaSessionManager.OnActiveSessionsChangedListener sessions = list -> wake(true);
   private final MediaController.Callback callback =
       new MediaController.Callback() {
@@ -37,7 +41,7 @@ final class SpotifyReader implements PresenceService.MusicSource {
         }
       };
 
-  SpotifyReader(Context context, Handler worker, Runnable changed) {
+  MusicReader(Context context, Handler worker, Runnable changed) {
     this.context = context;
     this.worker = worker;
     this.changed = changed;
@@ -47,7 +51,7 @@ final class SpotifyReader implements PresenceService.MusicSource {
   private void wake(boolean scan) {
     if (closed) return;
     if (scan) nextScan = 0;
-    // Spotify can update its metadata and playback state in separate Binder calls.
+    // Players can update its metadata and playback state in separate Binder calls.
     worker.removeCallbacks(changed);
     worker.postDelayed(changed, 180);
   }
@@ -56,8 +60,9 @@ final class SpotifyReader implements PresenceService.MusicSource {
     return !closed && manager != null && SpotifyAccess.allowed(context);
   }
 
-  static boolean supported(String pkg) {
-    return APP.equals(pkg) || LITE.equals(pkg);
+  static MusicApp sourceOf(String pkg) {
+    if (APP.equals(pkg) || LITE.equals(pkg)) return MusicApp.SPOTIFY;
+    return WAVELET.equals(pkg) ? MusicApp.WAVELET : null;
   }
 
   private void watch(MediaController next) {
@@ -75,11 +80,12 @@ final class SpotifyReader implements PresenceService.MusicSource {
     if (player != null) player.registerCallback(callback, worker);
   }
 
-  private static MediaController find(Context context, MediaSessionManager manager) {
+  private static MediaController find(
+      Context context, MediaSessionManager manager, EnumSet<MusicApp> sources) {
     List<MediaController> active = manager.getActiveSessions(SpotifyAccess.component(context));
     MediaController candidate = null;
     for (MediaController control : active) {
-      if (!supported(control.getPackageName())) continue;
+      if (!sources.contains(sourceOf(control.getPackageName()))) continue;
       if (candidate == null) candidate = control;
       PlaybackState state = control.getPlaybackState();
       if (state != null && state.getState() == PlaybackState.STATE_PLAYING) {
@@ -91,8 +97,11 @@ final class SpotifyReader implements PresenceService.MusicSource {
   }
 
   private void scan() {
-    watch(find(context, manager));
-    nextScan = SystemClock.elapsedRealtime() + (player == null ? 4000 : 15000);
+    watch(find(context, manager, watching));
+    // When both players are enabled, pick Android's highest-priority playing session.
+    nextScan =
+        SystemClock.elapsedRealtime()
+            + (watching.size() > 1 ? 1800 : player == null ? 4000 : 15000);
   }
 
   // Never publish descriptions or metadata URIs as display text.
@@ -111,13 +120,16 @@ final class SpotifyReader implements PresenceService.MusicSource {
 
   static Song snapshot(
       String pkg, MediaMetadata data, PlaybackState state, long now, long elapsed) {
-    if (!supported(pkg)
+    MusicApp source = sourceOf(pkg);
+    if (source == null
         || state == null
         || state.getState() != PlaybackState.STATE_PLAYING
         || data == null) return null;
     String title =
         field(data, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-    if (title.isEmpty()) return null;
+    // Wavelet labels an ad break explicitly in its media session.
+    if (title.isEmpty() || (source == MusicApp.WAVELET && "Advertisement".equals(title)))
+      return null;
     String artist =
         field(
             data,
@@ -144,7 +156,7 @@ final class SpotifyReader implements PresenceService.MusicSource {
       } else duration = 0;
       if (offset >= 0 && offset <= 86400000L) start = now - offset;
     }
-    return new Song(title, artist, id, start, duration);
+    return new Song(source, title, artist, id, start, duration);
   }
 
   private static Song fromPlayer(MediaController player) {
@@ -160,22 +172,27 @@ final class SpotifyReader implements PresenceService.MusicSource {
   }
 
   /** One local read at the user's request. This never registers callbacks or opens Discord. */
-  static Song check(Context context) {
+  static Song check(Context context, MusicApp app) {
     try {
       if (!SpotifyAccess.allowed(context)) return null;
-      return fromPlayer(find(context, context.getSystemService(MediaSessionManager.class)));
+      return fromPlayer(
+          find(context, context.getSystemService(MediaSessionManager.class), EnumSet.of(app)));
     } catch (RuntimeException unavailable) {
       return null;
     }
   }
 
-  public Song read() {
+  public Song read(EnumSet<MusicApp> sources) {
     if (closed) return null;
     try {
       if (!observing) {
         manager.addOnActiveSessionsChangedListener(
             sessions, SpotifyAccess.component(context), worker);
         observing = true;
+      }
+      if (!sources.equals(watching)) {
+        watching = sources.clone();
+        nextScan = 0;
       }
       if (SystemClock.elapsedRealtime() >= nextScan) scan();
       return fromPlayer(player);

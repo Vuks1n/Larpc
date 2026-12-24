@@ -12,7 +12,10 @@ import android.service.notification.NotificationListenerService;
  * callbacks, content reads, dismissal or posting. Only the user-started service looks up playback.
  */
 public final class SpotifyAccess extends NotificationListenerService {
-  static final String SYNC = "spotify.sync", LOCKED = "spotify.locked", ENABLED = "on.spotify";
+  // Keep the existing Android component name so upgrades retain the user's notification grant.
+  static boolean enabled(android.content.SharedPreferences prefs, Rules.MusicApp app) {
+    return app != null && prefs.getBoolean(app.sync, false) && prefs.getBoolean(app.enabled, false);
+  }
 
   static ComponentName component(Context c) {
     return new ComponentName(c, SpotifyAccess.class);

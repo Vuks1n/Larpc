@@ -19,9 +19,16 @@ import java.util.*;
 
 public final class MainActivity extends Ui {
   final Updates updates = new Updates(this);
-  final SpotifyPanel spotify = new SpotifyPanel(this);
+  final MusicPanel spotify = new MusicPanel(this, MusicApp.SPOTIFY);
+  final MusicPanel wavelet = new MusicPanel(this, MusicApp.WAVELET);
+
+  private MusicPanel musicPanel(String id) {
+    if (MusicApp.WAVELET.id.equals(id)) return wavelet;
+    return MusicApp.SPOTIFY.id.equals(id) ? spotify : null;
+  }
+
   private ProgressBar songProgress;
-  private boolean pendingSpotify;
+  private MusicApp pendingMusic;
   private final RobloxPanel roblox = new RobloxPanel(this);
   private Roblox.Game waitingGame, pendingGame;
   private int tab, filter;
@@ -59,8 +66,10 @@ public final class MainActivity extends Ui {
       query = b.getString("q", "");
       spotify.returning = b.getBoolean("returnSpotify");
       spotify.linking = b.getBoolean("linkSpotify");
-      pendingSpotify = b.getBoolean("pendingSpotify");
-      if (pendingSpotify) awaitingNotification = b.getBoolean("askingSpotify");
+      wavelet.returning = b.getBoolean("returnWavelet");
+      wavelet.linking = b.getBoolean("linkWavelet");
+      pendingMusic = MusicApp.of(b.getString("pendingMusic"));
+      if (pendingMusic != null) awaitingNotification = b.getBoolean("askingMusic");
     }
     sampleStart = System.currentTimeMillis();
     state = current;
@@ -100,8 +109,10 @@ public final class MainActivity extends Ui {
   protected void onSaveInstanceState(Bundle b) {
     b.putBoolean("returnSpotify", spotify.returning);
     b.putBoolean("linkSpotify", spotify.linking);
-    b.putBoolean("pendingSpotify", pendingSpotify);
-    b.putBoolean("askingSpotify", awaitingNotification);
+    b.putBoolean("returnWavelet", wavelet.returning);
+    b.putBoolean("linkWavelet", wavelet.linking);
+    if (pendingMusic != null) b.putString("pendingMusic", pendingMusic.id);
+    b.putBoolean("askingMusic", awaitingNotification);
     b.putInt("tab", tab);
     b.putInt("filter", filter);
     b.putString("q", query);
@@ -138,6 +149,7 @@ public final class MainActivity extends Ui {
           .start();
     }
     if (spotify.returning) spotify.onReturn();
+    else if (wavelet.returning) wavelet.onReturn();
     else if (waitingGame != null) {
       Roblox.Game game = waitingGame;
       waitingGame = null;
@@ -308,19 +320,23 @@ public final class MainActivity extends Ui {
           state.live == null ? RED : LIME);
       tap(
           l.getChildAt(l.getChildCount() - 1),
-          state.issue.contains("Notification access") ? spotify::open : this::setup);
+          state.issue.contains("Notification access")
+              ? (state.issue.contains("Wavelet") ? wavelet::open : spotify::open)
+              : this::setup);
       space(l, 12);
     }
-    boolean waitingSong = state.spotifyOnly && state.live == null;
+    boolean waitingSong = state.musicOnly != null && state.live == null;
     Entry e =
         state.live != null
             ? state.live.entry
-            : waitingSong ? library(this).entries.get("spotify") : selectedApp();
+            : waitingSong ? library(this).entries.get(state.musicOnly.id) : selectedApp();
+    MusicPanel panel = musicPanel(e.id);
     Presence preview =
         state.live != null
             ? state.live
             : waitingSong
-                ? new Presence(e, 2, "Waiting for playback", "", 0, true, "Play a song in Spotify")
+                ? new Presence(
+                    e, 2, "Waiting for playback", "", 0, true, "Play a song in " + e.name)
                 : preview(prefs, e, sampleStart, false);
 
     LinearLayout card = section(l);
@@ -369,7 +385,7 @@ public final class MainActivity extends Ui {
     title.setEllipsize(TextUtils.TruncateAt.END);
     boolean player = waitingSong || preview.song != null;
     if (player)
-      add(heading, circle("Spotify settings", "settings-2", DIM, 38, 10, 0, spotify::open), 38, 34);
+      add(heading, circle(e.name + " settings", "settings-2", DIM, 38, 10, 0, panel::open), 38, 34);
     else if (state.live == null && prefs.getString("line." + e.id, "").isEmpty()) {
       ImageView dice =
           circle(
@@ -389,13 +405,19 @@ public final class MainActivity extends Ui {
     TextView line = append(details, text(preview.details(!rich), 14, 500, 0xffd0d0dc));
     line.setMaxLines(5);
     line.setEllipsize(TextUtils.TruncateAt.END);
+    if (rich && !preview.detailsUrl().isEmpty()) {
+      line.setTextColor(VIOLET);
+      tap(line, () -> openLink(preview.detailsUrl()));
+    }
     String secondary = preview.state(!rich);
     if (preview.song != null)
       secondary = secondary.replace("via LARP RPC", "via\u00a0LARP\u00a0RPC");
     if (!secondary.isEmpty()) {
       space(details, 4);
-      boolean linked = rich && !preview.handle.isEmpty();
-      append(details, text(secondary, 13, linked ? 600 : 500, linked ? VIOLET : DIM));
+      boolean linked = rich && !preview.stateUrl().isEmpty();
+      TextView status =
+          append(details, text(secondary, 13, linked ? 600 : 500, linked ? VIOLET : DIM));
+      if (linked) tap(status, () -> openLink(preview.stateUrl()));
     }
     if (preview.song != null && preview.start > 0 && preview.song.end > preview.start) {
       space(details, 10);
@@ -406,7 +428,9 @@ public final class MainActivity extends Ui {
               F,
               5);
       songProgress.setMax(1000);
-      songProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(0xff56df93));
+      songProgress.setProgressTintList(
+          android.content.res.ColorStateList.valueOf(
+              e.id.equals("wavelet") ? 0xffc7adff : 0xff56df93));
       songProgress.setProgressBackgroundTintList(
           android.content.res.ColorStateList.valueOf(0xff424250));
     }
@@ -439,30 +463,22 @@ public final class MainActivity extends Ui {
     if (waitingSong) {
       LinearLayout launch = append(card, col());
       pad(launch, 14, 0, 14, 14);
-      append(launch, secondary("Open Spotify", "headphones", spotify::openPlayer));
+      append(launch, secondary("Open " + e.name, "headphones", panel::openPlayer));
     } else if (rich) {
-      TextView via = profileButton(preview.appButton(), preview.appUrl(), false);
-      TextView get = profileButton(GET_LABEL, PROJECT_URL, true);
-      // Base the layout on measured labels, including the user's Android text scale.
-      float left = via.getPaint().measureText(preview.appButton()) + dp(22);
-      float right = get.getPaint().measureText(GET_LABEL) + dp(22);
-      int available = dp(Math.min(640, getResources().getConfiguration().screenWidthDp) - 76);
-      boolean stacked = left + right > available;
-      LinearLayout links = append(card, stacked ? col() : row());
+      LinearLayout links = append(card, col());
       pad(links, 14, 0, 14, 14);
-      if (stacked) {
-        append(links, via);
-        space(links, 7);
-        append(links, get);
-      } else {
-        add(links, via, 0, W, left / right);
-        space(links, 8);
-        grow(links, get);
-      }
+      LinearLayout get = append(links, row());
+      get.setGravity(Gravity.CENTER);
+      get.setMinimumHeight(dp(44));
+      pad(get, 10, 9);
+      fit(get, text(GET_LABEL, 13, 600, VIOLET));
+      space(get, 7);
+      icon(get, "external-link", 14, VIOLET);
+      press(get, 0xff302a48, 12, 0, () -> openLink(PROJECT_URL));
     }
     View.OnClickListener editCard =
         v -> {
-          if (player) spotify.open();
+          if (player) panel.open();
           else edit(e);
         };
     info.setOnClickListener(editCard);
@@ -483,9 +499,9 @@ public final class MainActivity extends Ui {
       LinearLayout r = section(l);
       item(r, "gamepad-2", "Roblox games", roblox.label(), roblox::open);
     }
-    if (e.id.equals("spotify") && !state.running) {
+    if (panel != null && !state.running) {
       space(l, 13);
-      item(section(l), "headphones", "Spotify playback", spotify.label(), spotify::open);
+      item(section(l), "headphones", e.name + " playback", panel.label(), panel::open);
     }
     if (state.running && state.live == null && !waitingSong) {
       space(l, 12);
@@ -511,12 +527,12 @@ public final class MainActivity extends Ui {
     tap(more, () -> go(1));
     space(l, 4);
     LinkedHashSet<Entry> quick = new LinkedHashSet<>();
-    if (!Arrays.asList("tiktok", "instagram", "youtube", "discord", "spotify", "roblox")
+    if (!Arrays.asList("tiktok", "instagram", "youtube", "discord", "spotify", "wavelet", "roblox")
         .contains(e.id)) quick.add(e);
     for (Entry item : library(this).entries.values())
       if (enabled(prefs, item) && quick.size() < 7) quick.add(item);
     for (String key :
-        new String[] {"tiktok", "instagram", "youtube", "discord", "spotify", "roblox"})
+        new String[] {"tiktok", "instagram", "youtube", "discord", "spotify", "wavelet", "roblox"})
       quick.add(library(this).entries.get(key));
     int pos = 0;
     for (Entry item : quick) {
@@ -526,16 +542,8 @@ public final class MainActivity extends Ui {
     }
   }
 
-  private TextView profileButton(String title, String url, boolean project) {
-    TextView t = text(title, 12.5f, 600, project ? VIOLET : FG);
-    t.setGravity(Gravity.CENTER);
-    t.setMinimumHeight(dp(44));
-    pad(t, 6, 9);
-    press(t, project ? 0xff302a48 : 0xff2a2a36, 12, 0, () -> openLink(url));
-    return t;
-  }
-
   LinearLayout appRow(Entry e, boolean all) {
+    MusicPanel music = musicPanel(e.id);
     LinearLayout r = row();
     pad(r, 0, 8, 0, 8);
     r.setMinimumHeight(dp(70));
@@ -558,8 +566,8 @@ public final class MainActivity extends Ui {
         txt,
         single(
             text(
-                e.id.equals("spotify") && prefs.getBoolean(SpotifyAccess.SYNC, false)
-                    ? spotify.label()
+                music != null && prefs.getBoolean(music.app.sync, false)
+                    ? music.label()
                     : caption(prefs, e),
                 13,
                 400,
@@ -571,7 +579,7 @@ public final class MainActivity extends Ui {
             enabled(prefs, e),
             on -> {
               prefs.edit().putBoolean("on." + e.id, on).apply();
-              if (!on && e.id.equals("spotify") && current.spotifyOnly) stopSharing();
+              if (!on && music != null && current.musicOnly == music.app) stopSharing();
               if (on && !state.running) {
                 select(e);
                 if (tab == 0) draw(false);
@@ -771,12 +779,13 @@ public final class MainActivity extends Ui {
               }),
           44,
           44);
-    if (e.id.equals("spotify")) {
+    MusicPanel music = musicPanel(e.id);
+    if (music != null) {
       space(sheet, 16);
       LinearLayout sp = section(sheet);
       sp.setBackground(bg(SOFT, 16));
-      item(sp, "headphones", "Spotify playback", spotify.label(), spotify::open);
-      if (prefs.getBoolean(SpotifyAccess.SYNC, false)) {
+      item(sp, "headphones", e.name + " playback", music.label(), music::open);
+      if (prefs.getBoolean(music.app.sync, false)) {
         space(sheet, 10);
         body(
             sheet,
@@ -1005,6 +1014,8 @@ public final class MainActivity extends Ui {
     divider(connection, 50);
     item(connection, "headphones", "Spotify", spotify.label(), spotify::open);
     divider(connection, 50);
+    item(connection, "audio-lines", "Wavelet", wavelet.label(), wavelet::open);
+    divider(connection, 50);
     item(connection, "gamepad-2", "Roblox", roblox.label(), roblox::open);
     divider(connection, 50);
     item(
@@ -1091,14 +1102,14 @@ public final class MainActivity extends Ui {
             + " recent app changes to determine which app is in front. It never reads messages,"
             + " screen contents or what you watch. No activity history is saved.");
     space(sheet, 17);
-    title(sheet, "Spotify");
+    title(sheet, "Spotify and Wavelet");
     space(sheet, 6);
     body(
         sheet,
-        "To share songs, grant Android Notification access. LARP RPC reads Spotify playback only"
+        "To share songs, grant Android Notification access. LARP RPC checks enabled players only"
             + " when you check playback or share. It ignores notifications and saves no listening"
             + " history. Discord can receive the title, artist, timing and a public track link."
-            + " Even private sessions or podcasts can appear. Disconnect under Settings → Spotify"
+            + " Even private sessions or podcasts can appear. Disconnect each player in Settings"
             + " and revoke access in Android settings.");
     space(sheet, 17);
     title(sheet, "Roblox");
@@ -1115,13 +1126,13 @@ public final class MainActivity extends Ui {
     body(
         sheet,
         "Discord receives the chosen app name, activity type, line and optional start time, artwork"
-            + " URL and public profile link. The two buttons link to your app or profile and"
-            + " GitHub. Discord loads artwork from jsDelivr or Roblox and controls who can see your"
+            + " URL and public links. The Get LARP RPC button opens the project on GitHub. Discord"
+            + " loads artwork from GitHub, jsDelivr or Roblox and controls who can see your"
             + " activity.");
     space(sheet, 17);
     body(
         sheet,
-        "Leaving an app clears its activity. Spotify can continue in the background. Locking clears"
+        "Leaving an app clears its activity. Music can continue in the background. Locking clears"
             + " activity unless you enabled music while locked. Use Stop sharing or swipe away LARP"
             + " RPC to end your session. Android may take a moment to report a switch.");
     space(sheet, 19);
@@ -1147,13 +1158,14 @@ public final class MainActivity extends Ui {
         sheet,
         "Use the timer on Home for a one-minute test. Sent means Discord acknowledged the request."
             + " Ask a friend to check your profile. Discord may use your registered application"
-            + " name or show another ongoing activity. Only other people can see your buttons.");
+            + " name or show another ongoing activity. Only other people can see your activity"
+            + " button.");
     space(sheet, 13);
     body(
         sheet,
         "If Discord still shows an old Roblox caption, stay in the game and expand the LARP RPC"
             + " notification. Tap Resend as text to send the title and credit together without"
-            + " images or buttons.");
+            + " images or the activity button.");
     space(sheet, 13);
     body(
         sheet,
@@ -1349,24 +1361,33 @@ public final class MainActivity extends Ui {
         "Usage Access detects the app on screen. Only enabled apps appear on Discord. No history is"
             + " saved.");
     space(sheet, 14);
-    boolean music =
-        prefs.getBoolean(SpotifyAccess.SYNC, false)
-            && prefs.getBoolean(SpotifyAccess.ENABLED, false);
-    if (music) {
+    ArrayList<String> music = new ArrayList<>(), locked = new ArrayList<>();
+    for (MusicApp source : MusicApp.values()) {
+      if (!SpotifyAccess.enabled(prefs, source)) continue;
+      music.add(source.title);
+      if (prefs.getBoolean(source.locked, false)) locked.add(source.title);
+    }
+    if (!music.isEmpty()) {
       body(
           sheet,
-          "Spotify takes priority while playing, even in the background. Pause to return to other"
+          "Playback from "
+              + TextUtils.join(" or ", music)
+              + " takes priority while playing, even in the background. Pause to return to other"
               + " apps. "
-              + (prefs.getBoolean(SpotifyAccess.LOCKED, false)
-                  ? "Songs stay visible while locked."
-                  : "Lock your phone to clear your activity."));
-      if (!SpotifyAccess.allowed(this))
+              + (locked.isEmpty()
+                  ? "Lock your phone to clear your activity."
+                  : "Music stays visible while locked for "
+                      + TextUtils.join(" and ", locked)
+                      + "."));
+      if (!SpotifyAccess.allowed(this)) {
+        MusicPanel restore = music.get(0).equals("Wavelet") ? wavelet : spotify;
         item(
             sheet,
             "headphones",
-            "Restore Spotify access",
+            "Restore " + restore.app.title + " access",
             "Song sharing is unavailable",
-            spotify::open);
+            restore::open);
+      }
     } else body(sheet, "Lock your phone or leave the app to clear your activity.");
     space(sheet, 20);
     if (usageGranted(this))
@@ -1403,14 +1424,14 @@ public final class MainActivity extends Ui {
     permissionThenStart(e, sec, null);
   }
 
-  void startSpotify() {
+  void startMusic(MusicApp app) {
     if (!canShare()) return;
-    if (!SpotifyAccess.allowed(this)) {
-      spotify.open();
+    if (!SpotifyAccess.allowed(this) || !SpotifyAccess.enabled(prefs, app)) {
+      musicPanel(app.id).open();
       return;
     }
-    select(library(this).entries.get("spotify"));
-    permissionThenStart(null, 0, null, true);
+    select(library(this).entries.get(app.id));
+    permissionThenStart(null, 0, null, app);
   }
 
   void playRoblox(Roblox.Game game) {
@@ -1425,11 +1446,11 @@ public final class MainActivity extends Ui {
   }
 
   private void permissionThenStart(Entry e, int sec, Roblox.Game game) {
-    permissionThenStart(e, sec, game, false);
+    permissionThenStart(e, sec, game, null);
   }
 
-  private void permissionThenStart(Entry e, int sec, Roblox.Game game, boolean music) {
-    pendingSpotify = music;
+  private void permissionThenStart(Entry e, int sec, Roblox.Game game, MusicApp music) {
+    pendingMusic = music;
     pendingGame = game;
     pendingPin = e == null ? null : e.id;
     duration = sec;
@@ -1458,16 +1479,14 @@ public final class MainActivity extends Ui {
     Intent run = new Intent(this, PresenceService.class).setAction(RUN);
     Roblox.Game game = pendingGame;
     pendingGame = null;
-    boolean music = pendingSpotify;
-    pendingSpotify = false;
-    if (music) {
-      if (!SpotifyAccess.allowed(this)
-          || !prefs.getBoolean(SpotifyAccess.SYNC, false)
-          || !prefs.getBoolean(SpotifyAccess.ENABLED, false)) {
-        spotify.open();
+    MusicApp music = pendingMusic;
+    pendingMusic = null;
+    if (music != null) {
+      if (!SpotifyAccess.allowed(this) || !SpotifyAccess.enabled(prefs, music)) {
+        musicPanel(music.id).open();
         return;
       }
-      run.putExtra(SPOTIFY_ONLY, true);
+      run.putExtra(PLAYER_ONLY, music.id);
     } else if (game != null) {
       if (!usageGranted(this)) {
         roblox.select(game);

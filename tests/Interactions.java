@@ -121,12 +121,12 @@ public class Interactions {
     find("Start sharing");
     click("Settings");
     click("App updates");
-    find("Version 1.4.0");
+    find("Version 1.4.1");
     click("GitHub Releases");
     assertEquals(
         "https://github.com/Vuks1n/Larpc/releases",
         shadowOf(a).getNextStartedActivity().getDataString());
-    a.updates.source = () -> release("v1.4.0");
+    a.updates.source = () -> release("v1.4.1");
     click("Check for updates");
     finishLookup(a);
     find("You’re up to date");
@@ -245,8 +245,7 @@ public class Interactions {
     assertNotNull(profile.getError());
     profile.setText("https://www.tiktok.com/@demo.user?ref=discard");
     click("Save and preview");
-    find("@demo.user");
-    click("TikTok via LARP RPC");
+    click("@demo.user");
     assertEquals(
         "https://www.tiktok.com/@demo.user", shadowOf(a).getNextStartedActivity().getDataString());
     find("Playing");
@@ -263,8 +262,13 @@ public class Interactions {
   @Test
   public void linksAndMotion() {
     find("Preview TikTok animation");
-    click("TikTok via LARP RPC");
-    assertEquals("https://www.tiktok.com/", shadowOf(a).getNextStartedActivity().getDataString());
+    find("via LARP RPC");
+    assertFalse(
+        views().stream()
+            .anyMatch(
+                v ->
+                    v instanceof TextView
+                        && "TikTok via LARP RPC".contentEquals(((TextView) v).getText())));
     click("Get LARP RPC");
     assertEquals(Rules.PROJECT_URL, shadowOf(a).getNextStartedActivity().getDataString());
     click("Preview TikTok animation");
@@ -282,12 +286,12 @@ public class Interactions {
     click("App artwork");
     click("Home");
     assertFalse(Data.preview(a.prefs, a.selectedApp(), 0, false).art);
-    find("TikTok via LARP RPC");
+    find("Get LARP RPC");
   }
 
   @Test
   public void spotifyPanel() {
-    assertFalse(a.prefs.getBoolean(SpotifyAccess.SYNC, false));
+    assertFalse(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.sync, false));
     click("Settings");
     click("Spotify");
     find("Connect Spotify");
@@ -301,26 +305,58 @@ public class Interactions {
             android.provider.Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME));
     a.spotify.onReturn();
     settle();
-    assertFalse(a.prefs.getBoolean(SpotifyAccess.SYNC, false));
+    assertFalse(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.sync, false));
     shadowOf(a.getSystemService(android.app.NotificationManager.class))
         .setNotificationListenerAccessGranted(SpotifyAccess.component(a), true);
     click("Connect Spotify");
-    assertTrue(a.prefs.getBoolean(SpotifyAccess.SYNC, false));
-    assertTrue(a.prefs.getBoolean(SpotifyAccess.ENABLED, false));
-    assertFalse(a.prefs.getBoolean(SpotifyAccess.LOCKED, false));
+    assertTrue(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.sync, false));
+    assertTrue(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.enabled, false));
+    assertFalse(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.locked, false));
     assertFalse(PresenceService.current.running);
     find("Check playback");
     click("Keep sharing while locked");
-    assertTrue(a.prefs.getBoolean(SpotifyAccess.LOCKED, false));
+    assertTrue(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.locked, false));
     click("Start Spotify sharing");
     find("Connect Discord");
     click("Close");
     click("Spotify");
     click("Disconnect Spotify");
-    assertFalse(a.prefs.getBoolean(SpotifyAccess.SYNC, false));
-    assertFalse(a.prefs.getBoolean(SpotifyAccess.LOCKED, false));
-    assertFalse(a.prefs.getBoolean(SpotifyAccess.ENABLED, false));
+    assertFalse(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.sync, false));
+    assertFalse(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.locked, false));
+    assertFalse(a.prefs.getBoolean(Rules.MusicApp.SPOTIFY.enabled, false));
     find("Manage access");
+  }
+
+  @Test
+  public void waveletPanel() {
+    Rules.MusicApp wave = Rules.MusicApp.WAVELET;
+    Rules.MusicApp spotify = Rules.MusicApp.SPOTIFY;
+    assertFalse(a.prefs.getBoolean(wave.sync, false));
+    click("Settings");
+    click("Wavelet");
+    click("Get Wavelet");
+    assertEquals(
+        "https://github.com/Vuks1n/wavelet", shadowOf(a).getNextStartedActivity().getDataString());
+    shadowOf(a.getSystemService(android.app.NotificationManager.class))
+        .setNotificationListenerAccessGranted(SpotifyAccess.component(a), true);
+    click("Connect Wavelet");
+    assertTrue(SpotifyAccess.enabled(a.prefs, wave));
+    assertFalse(SpotifyAccess.enabled(a.prefs, spotify));
+    assertFalse(PresenceService.current.running);
+    find("Check playback");
+    find("Start Wavelet sharing");
+    click("Open Wavelet");
+    assertEquals(
+        "https://github.com/Vuks1n/wavelet/releases",
+        shadowOf(a).getNextStartedActivity().getDataString());
+    click("Keep sharing while locked");
+    assertTrue(a.prefs.getBoolean(wave.locked, false));
+    assertFalse(a.prefs.getBoolean(spotify.locked, false));
+    click("Disconnect Wavelet");
+    assertFalse(a.prefs.getBoolean(wave.sync, false));
+    assertFalse(a.prefs.getBoolean(wave.locked, false));
+    assertFalse(a.prefs.getBoolean(wave.enabled, false));
+    find("Wavelet disconnected");
   }
 
   @Test

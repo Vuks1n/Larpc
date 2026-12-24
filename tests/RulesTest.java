@@ -14,7 +14,17 @@ public final class RulesTest {
     if (!v) throw new AssertionError(msg);
   }
 
+  private static void onlyProjectButton(JSONObject activity) throws JSONException {
+    JSONArray buttons = activity.getJSONArray("buttons");
+    expect(buttons.length() == 1, "one activity button");
+    JSONObject get = buttons.getJSONObject(0);
+    expect("Get LARP RPC".equals(get.getString("label")), "one project label");
+    expect("https://github.com/Vuks1n/Larpc".equals(get.getString("url")), "project destination");
+    expect(get.length() == 2, "only label and URL");
+  }
+
   public static void main(String[] args) throws Exception {
+    expect(ReleaseInfo.newer("v1.4.1", "1.4.0"), "offer single-button update");
     expect(ReleaseInfo.newer("v1.10.0", "1.9.9"), "compare numeric versions");
     expect(!ReleaseInfo.newer("v1.4.0", "1.4.0"), "ignore current");
     expect(!ReleaseInfo.newer("1.3.8", "v1.4.0"), "ignore downgrade");
@@ -95,7 +105,7 @@ public final class RulesTest {
     Library lib =
         new Library(
             new FileInputStream(path + "presets.txt"), new FileInputStream(path + "art.txt"));
-    expect(lib.entries.size() == 53, "preset count");
+    expect(lib.entries.size() == 54, "preset count");
     int count = 0, names = 0, art = 0, gif = 0;
     for (Entry e : lib.entries.values()) {
       expect(e.lines.length >= 4, "variation " + e.id);
@@ -126,23 +136,13 @@ public final class RulesTest {
         expect(
             !obj.has("state_url") && obj.getString("state").equals("via LARP RPC"),
             "credit without profile");
+        onlyProjectButton(obj);
         JSONArray buttons = obj.getJSONArray("buttons");
-        expect(buttons.length() == 2, "2 buttons");
-        JSONObject via = buttons.getJSONObject(0), get = buttons.getJSONObject(1);
-        expect(
-            via.getString("label").equals(e.name + " via LARP RPC")
-                && via.getString("label").length() <= 32,
-            "via " + e.name);
-        expect(
-            via.getString("url").startsWith("https://")
-                && via.getString("url").equals(act.appUrl()),
-            "public app link");
-        expect(
-            get.getString("label").equals("Get LARP RPC")
-                && PROJECT_URL.equals("https://github.com/Vuks1n/Larpc")
-                && PROJECT_URL.equals(get.getString("url")),
-            "download");
+        expect(!obj.has("details_url"), "no automatic store or preset links");
         if (e.art) {
+          expect(
+              e.name.equals(obj.getJSONObject("assets").getString("large_text")),
+              "plain app icon label");
           String url = obj.getJSONObject("assets").getString("large_image");
           expect(
               e.animation == null ? url.endsWith("/" + e.id + ".png") : e.animation.equals(url),
@@ -201,33 +201,26 @@ public final class RulesTest {
                     .getString("state")),
         "extra status");
     expect(rich.getString("state_url").equals("https://www.tiktok.com/@abc_23"), "profile");
-    expect(
-        rich.getJSONArray("buttons")
-            .getJSONObject(0)
-            .getString("url")
-            .equals(rich.getString("state_url")),
-        "button");
+    onlyProjectButton(rich);
+    expect(p.stateUrl().equals(rich.getString("state_url")), "profile stays in linked handle");
     expect(!rich.has("assets") && !rich.has("timestamps"), "off switches");
     expect(p.json(true).getInt("type") == 0 && !p.json(true).has("buttons"), "basic fallback");
     lib.installed(t.packages[0], "TikTok", false);
     lib.installed("org.example.game", "Tiny Game", true);
     expect(lib.byPackage.get("org.example.game").game, "device game");
-    expect(t.installed && lib.entries.size() == 54, "native lookup");
+    expect(t.installed && lib.entries.size() == 55, "native lookup");
     lib.installed("private.example.app", "A pretty long 😺 name & ? + 测试", false);
     Entry custom = lib.byPackage.get("private.example.app");
     Presence added = new Presence(custom, 0, "Test", "", 0, true);
-    expect(
-        added.appButton().length() <= 32 && added.appButton().endsWith("… via LARP RPC"),
-        "shorten");
+    onlyProjectButton(added.json(false));
+    expect(added.json(false).getString("name").equals(custom.name), "Unicode app label");
     expect(
         !added.json(false).toString().contains("private.example")
             && !added.json(false).has("assets")
-            && added.appUrl().contains("%26"),
+            && !added.json(false).toString().contains("play.google.com"),
         "custom package not transmitted");
     expect(!new Presence(t, 3, "Line", "", 0, false).animated, "artwork off also disables GIF");
-    expect(
-        new Presence(t, 3, "Line", "", 0, true).appUrl().equals("https://www.tiktok.com/"),
-        "public TikTok");
+    expect(new Presence(t, 3, "Line", "", 0, true).stateUrl().isEmpty(), "no missing profile link");
     expect(Roblox.place("2753915549") == 2753915549L, "long numeric ID");
     expect(
         Roblox.place(
@@ -308,12 +301,8 @@ public final class RulesTest {
         song.getString("details_url")
             .equals("https://open.spotify.com/track/0123456789ABCDEFGHIJKL"),
         "track link");
-    expect(
-        song.getJSONArray("buttons")
-            .getJSONObject(0)
-            .getString("url")
-            .equals(song.getString("details_url")),
-        "track button");
+    onlyProjectButton(song);
+    expect(musicAct.detailsUrl().equals(song.getString("details_url")), "song link in title");
     expect(
         song.getJSONObject("assets").getString("large_image").endsWith("spotify.png"),
         "spotify artwork");
@@ -351,6 +340,27 @@ public final class RulesTest {
             new Song("New title", "Sample artist", nowPlaying.link, nowPlaying.start, 188000),
             false),
         "skip without timer");
+    Entry wavelet = lib.byPackage.get("dev.wavelet.app");
+    expect(wavelet != null && wavelet.id.equals("wavelet"), "Wavelet package");
+    Song waveTrack =
+        new Song(MusicApp.WAVELET, "Wavelet title", "Artist", "", 1712345678000L, 201000);
+    JSONObject wave = Presence.listening(wavelet, waveTrack, true, true).json(false);
+    onlyProjectButton(wave);
+    expect(
+        wave.getInt("type") == 2 && wave.getString("name").equals("Wavelet"),
+        "listening to Wavelet");
+    expect(
+        wave.getString("details").equals("Wavelet title")
+            && wave.getString("state").contains("Artist"),
+        "Wavelet metadata");
+    expect(!wave.has("details_url"), "no invented Wavelet track link");
+    expect(
+        wave.getJSONObject("assets").getString("large_image").endsWith("/icons/wavelet.png"),
+        "Wavelet icon");
+    expect(
+        !waveTrack.samePlayback(
+            new Song("Wavelet title", "Artist", "", 1712345678000L, 201000), true),
+        "player change on same song");
     Entry rb = lib.entries.get("roblox");
     Presence play = new Presence(rb, 3, "A custom line", "", 1712345678000L, true).playing(game);
     JSONObject live = play.json(false);
@@ -362,10 +372,12 @@ public final class RulesTest {
     expect(
         live.getString("state").equals("A custom line") && !live.has("status_display_type"),
         "caption preserved");
+    onlyProjectButton(live);
+    onlyProjectButton(play.still().json(false));
+    expect(live.getString("details_url").equals(game.url()), "public game link in details");
     expect(
-        live.getString("details_url").equals(game.url())
-            && live.getJSONArray("buttons").getJSONObject(0).getString("url").equals(game.url()),
-        "public game link");
+        live.getJSONObject("assets").getString("small_text").equals("Roblox"),
+        "no duplicate game credit in icon");
     expect(
         live.getJSONObject("assets").getString("large_image").equals(game.icon)
             && live.getJSONObject("assets").getString("small_image").endsWith("roblox.png"),
@@ -450,7 +462,7 @@ public final class RulesTest {
     expect(f.current(lib, true, 17700) == null, "pause");
     System.out.println(
         checks
-            + " assertions passed, 53 presets, "
+            + " assertions passed, 54 presets, "
             + names
             + " packages, "
             + count
