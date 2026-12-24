@@ -9,6 +9,7 @@
         <package android:name="com.discord"/>
         <package android:name="com.spotify.music"/>
         <package android:name="com.spotify.lite"/>
+        <package android:name="dev.wavelet.player"/>
         <package android:name="dev.wavelet.app"/>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>

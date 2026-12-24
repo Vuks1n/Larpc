@@ -343,6 +343,10 @@ public final class RulesTest {
         "skip without timer");
     Entry wavelet = lib.byPackage.get("dev.wavelet.app");
     expect(wavelet != null && wavelet.id.equals("wavelet"), "Wavelet package");
+    expect(
+        wavelet == lib.byPackage.get("dev.wavelet.player"),
+        "Wavelet stable and older editions share a preset");
+    expect(wavelet.packages[0].equals("dev.wavelet.player"), "Open stable player first");
     Song waveTrack =
         new Song(MusicApp.WAVELET, "Wavelet title", "Artist", "", 1712345678000L, 201000);
     JSONObject wave = Presence.listening(wavelet, waveTrack, true, true).json(false);

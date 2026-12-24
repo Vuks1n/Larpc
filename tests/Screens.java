@@ -163,8 +163,8 @@ public class Screens {
       snap(a.dialog.findViewById(android.R.id.content), "wavelet-settings", 1200, 2430);
       a.dismiss();
       android.content.pm.PackageInfo player = new android.content.pm.PackageInfo();
-      player.packageName = MusicReader.WAVELET;
-      player.versionCode = 12;
+      player.packageName = WaveletLink.STABLE;
+      player.versionCode = 13;
       player.applicationInfo = new android.content.pm.ApplicationInfo();
       player.applicationInfo.packageName = player.packageName;
       shadowOf(a.getPackageManager()).installPackage(player);

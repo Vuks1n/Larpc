@@ -12,7 +12,7 @@ This update keeps the existing Android package `app.larp.rpc` and signing identi
 
 | Suite | Coverage |
 | --- | --- |
-| Java, 3,456 assertions | Activity payloads, release selection, captions, app matching and safety checks |
+| Java, 3,459 assertions | Activity payloads, release selection, captions, app matching and safety checks |
 | Android framework, 143 tests | Android 14, 15 and 16, including direct setup without a notification grant, public track IDs, expired samples, seek offsets, unverified providers, screen locking, earlier notification controls and music-only sessions |
 | Android 9 paired integration | Two isolated test APKs with distinct UIDs and local test signing identities. The Wavelet provider and LARP RPC reader exchanged synthetic playback through Android with Notification access disabled. The test verified title, artist, duration, position, public link, Discord activity fields, next track, seeking, pause, ads, a 12.5-second stall, recovery, sign-out and opt-out. |
 | Roblox reader | Synthetic responses for the signed-in user, no game, offline and rate limits |
@@ -28,7 +28,7 @@ Tests use a local Discord receiver and synthetic metadata. They cannot establish
 Official APK
 
 ```
-7b30f1e936e70ea5e940594b2a5aa2c23eae87801fd186807d844ae5ac582ca7
+e22eb814cc9913cea864bb8e61abc3d069990d22b19a4b48e5f7116ac1844c74
 ```
 
 Android signing certificate

@@ -18,14 +18,15 @@ import java.security.MessageDigest;
  */
 final class WaveletLink {
   static final String SHOW = "app.larp.rpc.SHOW_WAVELET";
-  static final String AUTHORITY = "dev.wavelet.app.larprpc";
+  static final String STABLE = "dev.wavelet.player";
+  static final String AUTHORITY = STABLE + ".larprpc";
   private static final String SIGNER =
-      "9c2b4e3dca9b04dbf85eeeaf6d74aef4e76635c19d246c34e7b817ba1ee1e82e";
+      "7514307a0203ed36aa44c300ea77cd9c1047e9a09347f02378b4b7bd77ff0d1c";
 
   @SuppressWarnings("deprecation")
   static boolean supported(Context c) {
     try {
-      return c.getPackageManager().getPackageInfo(WAVELET, 0).versionCode >= 12;
+      return c.getPackageManager().getPackageInfo(STABLE, 0).versionCode >= 13;
     } catch (RuntimeException | PackageManager.NameNotFoundException missing) {
       return false;
     }
@@ -38,8 +39,8 @@ final class WaveletLink {
   @SuppressWarnings("deprecation")
   private static boolean verified(PackageManager pm) throws Exception {
     ProviderInfo provider = pm.resolveContentProvider(AUTHORITY, 0);
-    if (provider == null || !WAVELET.equals(provider.packageName)) return false;
-    PackageInfo info = pm.getPackageInfo(WAVELET, PackageManager.GET_SIGNATURES);
+    if (provider == null || !STABLE.equals(provider.packageName)) return false;
+    PackageInfo info = pm.getPackageInfo(STABLE, PackageManager.GET_SIGNATURES);
     if (info.signatures == null || info.signatures.length != 1) return false;
     byte[] digest = MessageDigest.getInstance("SHA-256").digest(info.signatures[0].toByteArray());
     StringBuilder hex = new StringBuilder();

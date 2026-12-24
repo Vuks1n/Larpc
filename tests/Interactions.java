@@ -464,8 +464,8 @@ public class Interactions {
   @Test
   public void waveletSetupOpensWithoutStartingOrAskingForNotifications() {
     android.content.pm.PackageInfo player = new android.content.pm.PackageInfo();
-    player.packageName = MusicReader.WAVELET;
-    player.versionCode = 12;
+    player.packageName = WaveletLink.STABLE;
+    player.versionCode = 13;
     player.applicationInfo = new android.content.pm.ApplicationInfo();
     player.applicationInfo.packageName = player.packageName;
     shadowOf(a.getPackageManager()).installPackage(player);

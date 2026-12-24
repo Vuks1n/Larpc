@@ -57,7 +57,7 @@ Install **[Wavelet 1.0 or later](https://github.com/Vuks1n/wavelet/releases/late
 4. Choose **Start Wavelet sharing** to share only the player, or use **Home → Start sharing** for automatic app switching. If automatic sharing is already active, return to Wavelet. Music-only sharing requires no Usage Access.
 5. Turn on **Keep sharing while locked** if you want to share with the screen off. To end sharing, tap **Stop sharing** in LARP RPC.
 
-The link uses the verified `dev.wavelet.app` provider. Wavelet checks the calling UID and the official LARP RPC signing certificate. LARP RPC verifies the provider package and certificate before requesting the current title, artist, playback position, duration and an optional public track ID. The activity requests **Listening to Wavelet** with a link to the public song when available. It sends no account credentials, audio, local file paths or cover files.
+The link uses the verified `dev.wavelet.player` provider. Wavelet 1.0 installs separately from 0.5.x, which used different signing keys. Open the new W icon and sign in once. If both editions are installed, LARP RPC opens the stable one first and ignores the earlier player for song sharing. Wavelet checks the calling UID and the official LARP RPC signing certificate. LARP RPC verifies the provider package and certificate before requesting the current title, artist, playback position, duration and an optional public track ID. The activity requests **Listening to Wavelet** with a link to the public song when available. It sends no account credentials, audio, local file paths or cover files.
 
 The switch starts off. A pause, ad, expired update, sign-out or disabled connection clears the song on the next read. On a direct-capable version, LARP RPC never falls back to Wavelet notifications or media sessions. Install official builds in the same Android profile. Local builds signed with different keys cannot pair with the official releases.
 
@@ -68,7 +68,7 @@ The switch starts off. A pause, ad, expired update, sign-out or disabled connect
 
 ### Spotify and older Wavelet releases
 
-In **Settings → Spotify** or the older **Settings → Wavelet** panel, choose **Connect**, allow Android **Notification access**, then return to LARP RPC. Start a song, tap **Check playback** and choose the player’s sharing button. Each player needs separate consent. Android’s permission is shared by the legacy players. The direct Wavelet connection remains independent of this permission.
+In **Settings → Spotify** or, when only the old Wavelet is installed, **Settings → Wavelet**, choose **Connect**, allow Android **Notification access**, then return to LARP RPC. Start a song, tap **Check playback** and choose the player’s sharing button. Each player needs separate consent. Android’s permission is shared by the legacy players. The direct Wavelet connection remains independent of this permission.
 
 Connected music takes priority over foreground apps in automatic mode. A direct Wavelet song takes priority if Spotify is also playing. Legacy sources use Android’s session order. Timed activity and one-game Roblox sharing keep their own status.
 
