@@ -348,14 +348,18 @@ public class DeviceChecks extends Instrumentation {
                   && System.currentTimeMillis() - current.live.start >= 21000,
           3000);
       verify(
-          source.title + " label and single project link",
+          source.title + " label and player-specific buttons",
           () -> {
             try {
               String frame = trace().substring(beforeCheck);
               org.json.JSONObject sent =
                   new org.json.JSONObject(frame.substring(frame.indexOf('{')));
               return source.title.equals(sent.optString("name"))
-                  && sent.optJSONArray("buttons").length() == 1
+                  && sent.optJSONArray("buttons").length()
+                      == (source == Rules.MusicApp.WAVELET ? 2 : 1)
+                  && (source != Rules.MusicApp.WAVELET
+                      || Rules.WAVELET_URL.equals(
+                          sent.optJSONArray("buttons").optJSONObject(1).optString("url")))
                   && sent.optJSONArray("buttons")
                       .optJSONObject(0)
                       .optString("label")
@@ -487,7 +491,7 @@ public class DeviceChecks extends Instrumentation {
               startActivitySync(
                   new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
       waitForIdleSync();
-      verify("installed version", () -> a.updates.version().equals("1.5.0"), 2500);
+      verify("installed version", () -> a.updates.version().equals("1.6.0"), 2500);
       verify(
           "project destination",
           () -> Rules.PROJECT_URL.equals("https://github.com/Vuks1n/Larpc"),

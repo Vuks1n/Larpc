@@ -289,6 +289,18 @@ public final class MainActivity extends Ui {
     return String.format(Locale.US, "%02d:%02d:%02d", v / 3600, v / 60 % 60, v % 60);
   }
 
+  private LinearLayout projectLink(String label, String url, int background, int tint) {
+    LinearLayout link = row();
+    link.setGravity(Gravity.CENTER);
+    link.setMinimumHeight(dp(48));
+    pad(link, 8, 9);
+    fit(link, text(label, 13, 600, tint));
+    space(link, 6);
+    icon(link, "external-link", 14, tint);
+    press(link, background, 12, 0, () -> openLink(url));
+    return link;
+  }
+
   private void home() {
     LinearLayout l = scrolling(stage);
     boolean compact =
@@ -484,16 +496,19 @@ public final class MainActivity extends Ui {
       pad(launch, 14, 0, 14, 14);
       append(launch, secondary("Check " + e.name + " playback", "audio-lines", panel::open));
     } else if (rich) {
-      LinearLayout links = append(card, col());
+      boolean paired = preview.waveletSong();
+      boolean stacked = paired && compact;
+      LinearLayout links = append(card, stacked ? col() : row());
       pad(links, 14, 0, 14, 14);
-      LinearLayout get = append(links, row());
-      get.setGravity(Gravity.CENTER);
-      get.setMinimumHeight(dp(44));
-      pad(get, 10, 9);
-      fit(get, text(GET_LABEL, 13, 600, VIOLET));
-      space(get, 7);
-      icon(get, "external-link", 14, VIOLET);
-      press(get, 0xff302a48, 12, 0, () -> openLink(PROJECT_URL));
+      LinearLayout project = projectLink(GET_LABEL, PROJECT_URL, 0xff302a48, VIOLET);
+      if (stacked) append(links, project);
+      else grow(links, project);
+      if (paired) {
+        space(links, 8);
+        LinearLayout wave = projectLink(WAVELET_LABEL, WAVELET_URL, 0xff203936, 0xffbdfa8e);
+        if (stacked) append(links, wave);
+        else grow(links, wave);
+      }
     }
     View.OnClickListener editCard =
         v -> {
@@ -1071,7 +1086,13 @@ public final class MainActivity extends Ui {
         "timer",
         true);
     divider(display, 50);
-    setting(display, "image", "App artwork", "Show app icons on Discord.", "art", true);
+    setting(
+        display,
+        "image",
+        "App artwork",
+        "Show app icons and album covers on Discord.",
+        "art",
+        true);
     divider(display, 50);
     setting(
         display,
@@ -1125,14 +1146,14 @@ public final class MainActivity extends Ui {
     space(sheet, 6);
     body(
         sheet,
-        "Wavelet 1.0 shares directly when enabled in both apps. Spotify and older Wavelet versions"
-            + " require Android Notification access. LARP RPC checks enabled players only when you"
-            + " check playback or share. The optional legacy Wavelet fallback checks Android’s"
-            + " active notifications for Wavelet’s playback controls and reads only that player’s"
-            + " title, artist and playback state. It saves no history. Discord can receive the"
-            + " title, artist, timing and a public track link. Even private sessions or podcasts"
-            + " can appear. Disconnect each player in Settings and revoke access in Android"
-            + " settings.");
+        "Wavelet 1.0 and later share directly when enabled in both apps. Spotify and older Wavelet"
+            + " versions require Android Notification access. LARP RPC checks enabled players only"
+            + " when you check playback or share. The optional legacy Wavelet fallback checks"
+            + " Android’s active notifications for Wavelet’s playback controls and reads only that"
+            + " player’s title, artist and playback state. It saves no history. Discord can receive"
+            + " the title, artist, timing and public links to the song and cover. Even private"
+            + " sessions or podcasts can appear. Disconnect each player in Settings and revoke"
+            + " access in Android settings.");
     space(sheet, 17);
     title(sheet, "Roblox");
     space(sheet, 6);
@@ -1148,9 +1169,9 @@ public final class MainActivity extends Ui {
     body(
         sheet,
         "Discord receives the chosen app name, activity type, line and optional start time, artwork"
-            + " URL and public links. The Get LARP RPC button opens the project on GitHub. Discord"
-            + " loads artwork from GitHub, jsDelivr or Roblox and controls who can see your"
-            + " activity.");
+            + " URL and public links. Get LARP RPC opens GitHub. Wavelet songs also have a Get"
+            + " Wavelet button. Discord loads artwork from Spotify, GitHub, jsDelivr or Roblox and"
+            + " controls who can see your activity.");
     space(sheet, 17);
     body(
         sheet,
@@ -1181,7 +1202,7 @@ public final class MainActivity extends Ui {
         "Use the timer on Home for a one-minute test. Sent means Discord acknowledged the request."
             + " Ask a friend to check your profile. Discord may use your registered application"
             + " name or show another ongoing activity. Only other people can see your activity"
-            + " button.");
+            + " buttons.");
     space(sheet, 13);
     body(
         sheet,

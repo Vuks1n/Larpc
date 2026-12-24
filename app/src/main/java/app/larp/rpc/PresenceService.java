@@ -104,6 +104,7 @@ public final class PresenceService extends Service implements Discord.Updates {
     if (song == null || !allowed.contains(song.player)) return false;
     boolean timer = prefs.getBoolean("timer", true);
     boolean art = prefs.getBoolean("art", true);
+    if (!art) song = song.withoutCover();
     if (target != null
         && target.song != null
         && target.art == art

@@ -166,8 +166,9 @@ final class Discord {
         if (!basic && target != null && code != 429) {
           // A failure from a superseded app must not degrade the next one.
           if (target == sent) {
-            if (target.animated || target.game != null && !target.game.icon.isEmpty())
-              target = target.still();
+            if (target.animated
+                || target.hasCover()
+                || target.game != null && !target.game.icon.isEmpty()) target = target.still();
             else basic = true;
           }
           sent = null;

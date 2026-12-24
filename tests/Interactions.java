@@ -121,12 +121,12 @@ public class Interactions {
     find("Start sharing");
     click("Settings");
     click("App updates");
-    find("Version 1.5.0");
+    find("Version 1.6.0");
     click("GitHub Releases");
     assertEquals(
         "https://github.com/Vuks1n/Larpc/releases",
         shadowOf(a).getNextStartedActivity().getDataString());
-    a.updates.source = () -> release("v1.5.0");
+    a.updates.source = () -> release("v1.6.0");
     click("Check for updates");
     finishLookup(a);
     find("You’re up to date");
@@ -139,7 +139,7 @@ public class Interactions {
 
   @Test
   public void manualCheckFinishesWhileAway() throws Exception {
-    a.updates.source = () -> release("v1.6.0");
+    a.updates.source = () -> release("v1.7.0");
     a.updates.show();
     a.updates.check(true);
     controller.pause();
@@ -152,16 +152,16 @@ public class Interactions {
 
   @Test
   public void newReleaseRequiresChoice() throws Exception {
-    a.updates.source = () -> release("v1.6.0");
+    a.updates.source = () -> release("v1.7.0");
     a.prefs.edit().putBoolean(Updates.AUTO, true).commit();
     a.updates.check(false);
     finishLookup(a);
     find("Update available");
-    find("LARP RPC 1.6.0");
+    find("LARP RPC 1.7.0");
     assertNull(shadowOf(a).getNextStartedActivity());
     click("Release notes");
     assertEquals(
-        Rules.PROJECT_URL + "/releases/tag/v1.6.0",
+        Rules.PROJECT_URL + "/releases/tag/v1.7.0",
         shadowOf(a).getNextStartedActivity().getDataString());
     click("Later");
     assertNull(shadowOf(a).getNextStartedActivity());
@@ -171,27 +171,27 @@ public class Interactions {
     click("View update");
     click("Download APK");
     assertEquals(
-        Rules.PROJECT_URL + "/releases/download/v1.6.0/LARP-RPC.apk",
+        Rules.PROJECT_URL + "/releases/download/v1.7.0/LARP-RPC.apk",
         shadowOf(a).getNextStartedActivity().getDataString());
   }
 
   @Test
   public void skipIsVersionSpecific() throws Exception {
-    a.updates.source = () -> release("v1.6.0");
+    a.updates.source = () -> release("v1.7.0");
     a.prefs.edit().putBoolean(Updates.AUTO, true).commit();
     a.updates.check(false);
     finishLookup(a);
     click("Skip this version");
-    assertEquals("1.6.0", a.prefs.getString(Updates.SKIP, ""));
+    assertEquals("1.7.0", a.prefs.getString(Updates.SKIP, ""));
     a.prefs.edit().remove(Updates.LAST).commit();
     a.updates.check(false);
     finishLookup(a);
     assertTrue(a.dialog == null || !a.dialog.isShowing());
-    a.updates.source = () -> release("v1.7.0");
+    a.updates.source = () -> release("v1.8.0");
     a.prefs.edit().remove(Updates.LAST).commit();
     a.updates.check(false);
     finishLookup(a);
-    find("LARP RPC 1.7.0");
+    find("LARP RPC 1.8.0");
   }
 
   @Test
@@ -342,6 +342,28 @@ public class Interactions {
       click("Check Wavelet playback");
       find("Use player notification");
       find("Check playback");
+    } finally {
+      PresenceService.current = before;
+    }
+  }
+
+  @Test
+  public void waveletPlaybackLinksToTheStableRelease() {
+    PresenceService.State before = PresenceService.current;
+    try {
+      Rules.Song song = new Rules.Song(Rules.MusicApp.WAVELET, "Song", "Artist", "", 0, 0);
+      Rules.Presence live =
+          Rules.Presence.listening(Data.library(a).entries.get("wavelet"), song, true, true);
+      PresenceService.current =
+          new PresenceService.State(true, "Live", "", live, 0, Rules.MusicApp.WAVELET);
+      a.go(0);
+      settle();
+      click("Get Wavelet");
+      assertEquals(
+          "https://github.com/Vuks1n/wavelet/releases/latest",
+          shadowOf(a).getNextStartedActivity().getDataString());
+      click("Get LARP RPC");
+      assertEquals(Rules.PROJECT_URL, shadowOf(a).getNextStartedActivity().getDataString());
     } finally {
       PresenceService.current = before;
     }

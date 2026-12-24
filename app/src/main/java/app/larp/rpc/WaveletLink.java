@@ -100,7 +100,8 @@ final class WaveletLink {
                 artist,
                 id.matches("[a-zA-Z0-9]{22}") ? "spotify:track:" + id : "",
                 start,
-                duration));
+                duration,
+                data.getString("coverId", "")));
     result.fromLink = true;
     return result;
   }

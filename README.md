@@ -12,7 +12,7 @@
 Show friends what you’re playing, watching or listening to on Discord. Pick the apps you want to share, choose a caption and preview the card before it goes live. **Sharing is off until you start it.**
 
 - **54 presets and 231 captions** for apps and games. Give other launchable apps two lines of your own.
-- **[Wavelet and Spotify](#share-music-from-wavelet-or-spotify)** can share a song, artist and playback progress while Discord runs in the background.
+- **[Wavelet and Spotify](#share-music-from-wavelet-or-spotify)** can share a song, artist, cover art and playback progress while Discord runs in the background.
 - **[Roblox](#show-your-roblox-game)** can show your current experience or launch one game you choose.
 - **[Automatic or timed sharing](#choose-what-friends-see)** with a stop control in the notification.
 
@@ -49,7 +49,7 @@ If Discord rejects the ID, verify the number, check [Social SDK setup](https://d
 
 ### Direct Wavelet sync
 
-Install **[Wavelet 1.0 or later](https://github.com/Vuks1n/wavelet/releases/latest)** and **[LARP RPC 1.5 or later](https://github.com/Vuks1n/Larpc/releases/latest)** on the same phone. The signed apps can share playback directly, without Notification access. Discord must be signed in and able to run in the background.
+Install **[Wavelet 1.2 or later](https://github.com/Vuks1n/wavelet/releases/latest)** and **[LARP RPC 1.6 or later](https://github.com/Vuks1n/Larpc/releases/latest)** on the same phone. The signed apps can share playback directly, without Notification access. Discord must be signed in and able to run in the background.
 
 1. In Wavelet, open **Settings** and turn on **Discord via LARP RPC**. Tap **Open LARP RPC**.
 2. Finish Discord setup if needed. In **Settings → Wavelet** tap **Connect Wavelet** if prompted. Connection alone does not publish an activity.
@@ -57,7 +57,11 @@ Install **[Wavelet 1.0 or later](https://github.com/Vuks1n/wavelet/releases/late
 4. Choose **Start Wavelet sharing** to share only the player, or use **Home → Start sharing** for automatic app switching. If automatic sharing is already active, return to Wavelet. Music-only sharing requires no Usage Access.
 5. Turn on **Keep sharing while locked** if you want to share with the screen off. To end sharing, tap **Stop sharing** in LARP RPC.
 
-The link uses the verified `dev.wavelet.player` provider. Wavelet 1.0 installs separately from 0.5.x, which used different signing keys. Open the new W icon and sign in once. If both editions are installed, LARP RPC opens the stable one first and ignores the earlier player for song sharing. Wavelet checks the calling UID and the official LARP RPC signing certificate. LARP RPC verifies the provider package and certificate before requesting the current title, artist, playback position, duration and an optional public track ID. The activity requests **Listening to Wavelet** with a link to the public song when available. It sends no account credentials, audio, local file paths or cover files.
+**Album art.** Leave **Settings → App artwork** on. When **Check playback** says **Album cover available**, LARP RPC uses the song’s cover as the main Discord image and Wavelet’s W as a small badge. Switching songs replaces the cover. If the next song has no public cover, the W takes its place. Earlier direct versions of Wavelet still share song details without the cover.
+
+**Get Wavelet.** During Wavelet playback, friends see a second activity button that opens the [latest stable Wavelet release](https://github.com/Vuks1n/wavelet/releases/latest). The track title still opens the song. The extra button disappears when you switch to Spotify, a game or any other app. An ordinary Wavelet app caption has only **Get LARP RPC**.
+
+The link uses the verified `dev.wavelet.player` provider. Wavelet 1.0 installs separately from 0.5.x, which used different signing keys. Open the new W icon and sign in once. If both editions are installed, LARP RPC opens the stable one first and ignores the earlier player for song sharing. Wavelet checks the calling UID and the official LARP RPC signing certificate. LARP RPC verifies the provider package and certificate before requesting the current title, artist, playback position, duration and optional public track and cover IDs. The activity requests **Listening to Wavelet** with a link to the public song when available. It sends no account credentials, audio, local file paths or cover files.
 
 The switch starts off. A pause, ad, expired update, sign-out or disabled connection clears the song on the next read. On a direct-capable version, LARP RPC never falls back to Wavelet notifications or media sessions. Install official builds in the same Android profile. Local builds signed with different keys cannot pair with the official releases.
 
@@ -89,7 +93,7 @@ If Android reports disconnected controls, open **Manage access**, switch LARP RP
 
 ### Player options and privacy
 
-**Spotify** and **Spotify Lite** request **Listening to Spotify** with the track title and artist. When the player supplies a valid public track URI, tap the track title to open it. The public track link goes in the activity details. Turn off **Settings → Elapsed time** to omit progress for either player. The app uses player icons and never uploads album art.
+**Spotify** and **Spotify Lite** request **Listening to Spotify** with the track title and artist. When the player supplies a valid public track URI, tap the track title to open it. The public track link goes in the activity details. Turn off **Settings → Elapsed time** to omit progress for either player. If the media session supplies a public Spotify cover ID or image URL, LARP RPC uses that cover with the Spotify badge. For a local picture or missing link, it sends the player icon. It never uploads an image file.
 
 **Privacy.** Android grants broad [Notification access](https://developer.android.com/reference/android/service/notification/NotificationListenerService) to let an app query [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). LARP RPC filters media sessions by the enabled player packages. The optional fallback for older Wavelet versions requests the ongoing category on supported versions. When enabled, it checks active notification headers during a Wavelet check or sharing session if the normal query cannot find a track. It reads playback details only from the Wavelet music player in this profile, on the `playback` channel with notification ID 7. It uses the media token, play/pause state, title and artist. It never clicks controls or stores notifications. Turning the option off or disconnecting Wavelet disables this lookup. It does not request music account credentials, capture audio or save listening history. Players can expose podcasts, local track titles, ads or private-session tracks. Stop sharing before listening privately.
 
@@ -144,7 +148,7 @@ This mode displays the selected title while Roblox stays in front. It cannot con
 
 ## Activity links and animation
 
-Rich activities have one button, **Get LARP RPC**, which opens the [official GitHub repository](https://github.com/Vuks1n/Larpc). Discord [shows activity buttons to other people viewing your profile](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#setting-buttons). You may not see the button on your own Discord card.
+Rich activities include **Get LARP RPC**, which opens the [official GitHub repository](https://github.com/Vuks1n/Larpc). Wavelet songs also include **Get Wavelet**. Discord [shows activity buttons to other people viewing your profile](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#setting-buttons). Discord may hide these buttons on your own profile.
 
 The public game, track and profile links are attached to the activity text. Tap the purple game description, song title or handle in the preview to check the destination. Discord decides which links it displays on each client.
 
@@ -158,7 +162,7 @@ Only enable apps you are comfortable disclosing publicly. Android grants broad u
 
 The optional Roblox features also use internet access. Roblox receives your catalog query and requests for public experience details and artwork. If linked, the Roblox web session and your account ID and username are kept locally. No microphone, contacts, location or accessibility permission is requested. Handing off a profile link opens your browser or the relevant app.
 
-The local Discord app receives the public activity fields, process ID and Application ID. Discord retrieves the Wavelet icon from this repository on GitHub, Roblox game covers from Roblox’s image CDN and other artwork from jsDelivr. Other PNGs come from [selfh.st Icons](https://github.com/selfhst/icons). The GIF links in [art.txt](app/src/main/assets/art.txt) point to specific revisions of [NapoII’s GIF collection](https://github.com/NapoII/My_gif_Icon_collection) and a [TikTok logo animation](https://github.com/tankztz/viral-asia-landing-page/blob/74bea71a87105f60917f34a4ce70b9f35533d2e3/public/images/tiktok-logo.gif). Only the URLs ship in the APK. External hosts can remove files. If Discord explicitly rejects a rich activity with a GIF, LARP RPC retries with the still icon, then text only. If Discord accepts an activity but hides an image, the app cannot detect that. Images, buttons, the displayed name and timing may vary by client.
+The local Discord app receives the public activity fields, process ID and Application ID. For music, LARP RPC accepts only a 40-character hexadecimal Spotify image ID and builds a public URL under `https://i.scdn.co/image/`. No query string, private path or arbitrary image address is forwarded. Discord retrieves the Wavelet icon from this repository on GitHub, Roblox game covers from Roblox’s image CDN and other artwork from jsDelivr. Other PNGs come from [selfh.st Icons](https://github.com/selfhst/icons). The GIF links in [art.txt](app/src/main/assets/art.txt) point to specific revisions of [NapoII’s GIF collection](https://github.com/NapoII/My_gif_Icon_collection) and a [TikTok logo animation](https://github.com/tankztz/viral-asia-landing-page/blob/74bea71a87105f60917f34a4ce70b9f35533d2e3/public/images/tiktok-logo.gif). Only the URLs ship in the APK. External hosts can remove files. If Discord explicitly rejects a rich activity with a cover or GIF, LARP RPC retries with the player or app icon and keeps the links. A second rejection triggers a text-only retry. If Discord accepts an activity but hides an image, the app cannot detect that. Images, buttons, the displayed name and timing may vary by client.
 
 Discord [supports Android Rich Presence](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence#rich-presence-without-authentication). This independent app uses an open-source Android Binder interface to the installed client's service. Discord does not publish that interface as a stable API. An update could change or remove it. The APK contains no proprietary Social SDK binary. It does not automate your Discord account through the Gateway.
 

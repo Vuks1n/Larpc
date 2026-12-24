@@ -9,6 +9,8 @@ import org.json.*;
 final class Rules {
   static final String PROJECT_URL = "https://github.com/Vuks1n/Larpc";
   static final String GET_LABEL = "Get LARP RPC";
+  static final String WAVELET_URL = "https://github.com/Vuks1n/wavelet/releases/latest";
+  static final String WAVELET_LABEL = "Get Wavelet";
   static final String ICON_HOST = "https://cdn.jsdelivr.net/gh/";
   static final int[] TYPES = {0, 3, 2, 5};
   static final String[] VERBS = {"Playing", "Watching", "Listening to", "Competing in"};
@@ -209,7 +211,7 @@ final class Rules {
   /** Immutable, minimal snapshot of playback. No account data, local paths or cover files. */
   static final class Song {
     final MusicApp player;
-    final String title, artist, link;
+    final String title, artist, link, cover;
     final long start, end;
 
     Song(String title, String artist, String id, long start, long duration) {
@@ -217,10 +219,25 @@ final class Rules {
     }
 
     Song(MusicApp player, String title, String artist, String id, long start, long duration) {
+      this(player, title, artist, id, start, duration, "");
+    }
+
+    Song(
+        MusicApp player,
+        String title,
+        String artist,
+        String id,
+        long start,
+        long duration,
+        String coverId) {
       this.player = Objects.requireNonNull(player);
       this.title = clean(title, 120);
       this.artist = clean(artist, 100);
       this.link = publicTrack(id);
+      this.cover =
+          coverId != null && coverId.matches("[a-fA-F0-9]{40}")
+              ? "https://i.scdn.co/image/" + coverId.toLowerCase(Locale.ROOT)
+              : "";
       this.start = Math.max(0, start);
       end = this.start > 0 && duration > 0 && duration <= 86400000L ? this.start + duration : 0;
     }
@@ -234,12 +251,19 @@ final class Rules {
       return m.matches() ? "https://open.spotify.com/track/" + m.group(1) : "";
     }
 
+    Song withoutCover() {
+      return cover.isEmpty()
+          ? this
+          : new Song(player, title, artist, link, start, end > start ? end - start : 0);
+    }
+
     boolean samePlayback(Song other, boolean timer) {
       return other != null
           && player == other.player
           && title.equals(other.title)
           && artist.equals(other.artist)
           && link.equals(other.link)
+          && cover.equals(other.cover)
           && (!timer || (Math.abs(start - other.start) < 2800 && Math.abs(end - other.end) < 2800));
     }
   }
@@ -329,6 +353,14 @@ final class Rules {
       return handle.isEmpty() || base.isEmpty() ? "" : base + handle;
     }
 
+    boolean waveletSong() {
+      return song != null && song.player == MusicApp.WAVELET;
+    }
+
+    boolean hasCover() {
+      return art && song != null && !song.cover.isEmpty();
+    }
+
     Presence still() {
       return new Presence(
           entry,
@@ -340,7 +372,7 @@ final class Rules {
           extra,
           false,
           game == null ? null : game.withIcon(""),
-          song);
+          song == null ? null : song.withoutCover());
     }
 
     String activityName(boolean basic) {
@@ -378,9 +410,12 @@ final class Rules {
         String detailsLink = detailsUrl(), stateLink = stateUrl();
         if (!detailsLink.isEmpty()) a.put("details_url", detailsLink);
         if (!stateLink.isEmpty()) a.put("state_url", stateLink);
-        a.put(
-            "buttons",
-            new JSONArray().put(new JSONObject().put("label", GET_LABEL).put("url", PROJECT_URL)));
+        JSONArray buttons =
+            new JSONArray().put(new JSONObject().put("label", GET_LABEL).put("url", PROJECT_URL));
+        if (waveletSong()) {
+          buttons.put(new JSONObject().put("label", WAVELET_LABEL).put("url", WAVELET_URL));
+        }
+        a.put("buttons", buttons);
         if (art) {
           String icon =
               animated
@@ -390,10 +425,10 @@ final class Rules {
                       : ICON_HOST + "selfhst/icons@main/png/" + entry.id + ".png";
           JSONObject assets =
               new JSONObject().put("large_image", icon).put("large_text", entry.name);
-          if (game != null && !game.icon.isEmpty()) {
+          if (hasCover() || game != null && !game.icon.isEmpty()) {
             assets
-                .put("large_image", game.icon)
-                .put("large_text", game.details())
+                .put("large_image", song != null ? song.cover : game.icon)
+                .put("large_text", song != null ? details(false) : game.details())
                 .put("small_image", icon)
                 .put("small_text", entry.name);
           }

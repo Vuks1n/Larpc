@@ -350,7 +350,18 @@ public final class RulesTest {
     Song waveTrack =
         new Song(MusicApp.WAVELET, "Wavelet title", "Artist", "", 1712345678000L, 201000);
     JSONObject wave = Presence.listening(wavelet, waveTrack, true, true).json(false);
-    onlyProjectButton(wave);
+    onlyProjectButton(new Presence(wavelet, 2, "Just browsing", "", 0, true).json(false));
+    JSONArray waveButtons = wave.getJSONArray("buttons");
+    expect(waveButtons.length() == 2, "two buttons only for Wavelet playback");
+    expect(
+        GET_LABEL.equals(waveButtons.getJSONObject(0).getString("label"))
+            && PROJECT_URL.equals(waveButtons.getJSONObject(0).getString("url")),
+        "retain LARP RPC");
+    expect(
+        "Get Wavelet".equals(waveButtons.getJSONObject(1).getString("label"))
+            && "https://github.com/Vuks1n/wavelet/releases/latest"
+                .equals(waveButtons.getJSONObject(1).getString("url")),
+        "stable Wavelet download");
     expect(
         wave.getInt("type") == 2 && wave.getString("name").equals("Wavelet"),
         "listening to Wavelet");
@@ -362,6 +373,49 @@ public final class RulesTest {
     expect(
         wave.getJSONObject("assets").getString("large_image").endsWith("/icons/wavelet.png"),
         "Wavelet icon");
+    String imageId = "ab67616d0000b2730123456789abcdef01234567";
+    Song covered =
+        new Song(MusicApp.WAVELET, "Wavelet title", "Artist", "", waveTrack.start, 201000, imageId);
+    expect(
+        !waveTrack.samePlayback(covered, false), "late cover triggers an update without a timer");
+    expect(
+        waveTrack.samePlayback(covered.withoutCover(), true),
+        "fall back without changing playback");
+    Presence illustrated = Presence.listening(wavelet, covered, true, true);
+    JSONObject coverActivity = illustrated.json(false);
+    JSONObject coverAssets = coverActivity.getJSONObject("assets");
+    expect(
+        coverAssets.getString("large_image").equals("https://i.scdn.co/image/" + imageId),
+        "album cover");
+    expect(coverAssets.getString("small_image").endsWith("/icons/wavelet.png"), "badge");
+    expect(
+        coverAssets.getString("large_text").equals(covered.title)
+            && coverAssets.getString("small_text").equals("Wavelet"),
+        "art descriptions");
+    expect(
+        illustrated.still().json(false).toString().equals(wave.toString()),
+        "keep buttons and timer after fallback");
+    JSONObject artOff = Presence.listening(wavelet, covered, true, false).json(false);
+    expect(
+        !artOff.has("assets") && artOff.getJSONArray("buttons").length() == 2,
+        "cover privacy setting");
+    expect(
+        !illustrated.json(true).has("buttons") && !illustrated.json(true).has("assets"),
+        "text only");
+    for (String invalid :
+        new String[] {
+          null,
+          "content://album",
+          "file:///private",
+          "https://example.com/image/" + imageId,
+          imageId + "?",
+          imageId.substring(1),
+          imageId.replace("6", "z")
+        }) {
+      expect(
+          new Song(MusicApp.WAVELET, "Sample", "Artist", "", 0, 0, invalid).cover.isEmpty(),
+          "ignore invalid ID");
+    }
     expect(
         !waveTrack.samePlayback(
             new Song("Wavelet title", "Artist", "", 1712345678000L, 201000), true),

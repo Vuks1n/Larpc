@@ -202,8 +202,8 @@ final class MusicPanel {
       a.helpBox(
           l,
           "audio-lines",
-          "In Wavelet settings, turn on Discord via LARP RPC. Share the song, artist,"
-              + " timing and public track link without Notification access.",
+          "Turn on Discord via LARP RPC in Wavelet settings. Wavelet 1.2 and later can share"
+              + " the song, artist, cover, timing and track link without Notification access.",
           LIME);
       a.space(l, 12);
       if (!ready) a.item(l, "headphones", "Open Wavelet", null, this::openPlayer);

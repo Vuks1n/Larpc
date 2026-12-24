@@ -247,7 +247,9 @@ public class Integration {
     JSONObject payload =
         Rules.Presence.listening(Data.library(app).entries.get("wavelet"), decoded.song, true, true)
             .json(false);
-    assertEquals(1, payload.getJSONArray("buttons").length());
+    assertEquals(2, payload.getJSONArray("buttons").length());
+    assertEquals(
+        "Get Wavelet", payload.getJSONArray("buttons").getJSONObject(1).getString("label"));
     assertFalse(payload.has("timestamps"));
     assertFalse(payload.has("details_url"));
   }
@@ -337,7 +339,9 @@ public class Integration {
     assertEquals("Wavelet", sent(0).getString("name"));
     assertEquals("Wavelet track", sent(0).getString("details"));
     assertFalse(sent(0).has("details_url"));
-    assertEquals(1, sent(0).getJSONArray("buttons").length());
+    assertEquals(2, sent(0).getJSONArray("buttons").length());
+    assertEquals(
+        Rules.WAVELET_URL, sent(0).getJSONArray("buttons").getJSONObject(1).getString("url"));
     shadowOf(app.getSystemService(PowerManager.class)).setIsInteractive(false);
     app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_OFF));
     advance(5500);
@@ -356,10 +360,12 @@ public class Integration {
     p.song = first;
     advance(4500);
     assertEquals("Spotify", sent(0).getString("name"));
+    assertEquals(1, sent(0).getJSONArray("buttons").length());
     assertEquals(java.util.EnumSet.allOf(Rules.MusicApp.class), p.allowed);
     p.song = new Rules.Song(wave, first.title, first.artist, first.link, first.start, 211000);
     advance(5500);
     assertEquals("Wavelet", sent(1).getString("name"));
+    assertEquals(2, sent(1).getJSONArray("buttons").length());
     Data.prefs(app).edit().putBoolean(wave.enabled, false).commit();
     advance(5500);
     assertNull(sent(2));
@@ -887,6 +893,88 @@ public class Integration {
     assertTrue(frames.isEmpty());
   }
 
+  private static final String COVER_ID = "ab67616d0000b2730123456789abcdef01234567";
+
+  @Test
+  public void spotifyUsesOnlyPublicImageMetadata() throws Exception {
+    PlaybackState playing =
+        new PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 1000, 1f, 4000).build();
+    MediaMetadata.Builder metadata =
+        new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, "A song")
+            .putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, "content://private/album")
+            .putString(
+                MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+                "https://i.scdn.co.evil.example/image/" + COVER_ID);
+    Rules.Song local =
+        MusicReader.snapshot("com.spotify.music", metadata.build(), playing, 1000000, 5500);
+    assertTrue(local.cover.isEmpty());
+    for (String uri :
+        Arrays.asList(
+            "https://i.scdn.co/image/" + COVER_ID + "?secret=private",
+            "spotify:image:" + COVER_ID)) {
+      metadata.putString(MediaMetadata.METADATA_KEY_ART_URI, uri);
+      Rules.Song s =
+          MusicReader.snapshot("com.spotify.music", metadata.build(), playing, 1000000, 5500);
+      assertEquals("https://i.scdn.co/image/" + COVER_ID, s.cover);
+      JSONObject activity =
+          Rules.Presence.listening(Data.library(app).entries.get("spotify"), s, true, true)
+              .json(false);
+      assertEquals(s.cover, activity.getJSONObject("assets").getString("large_image"));
+      assertTrue(
+          activity.getJSONObject("assets").getString("small_image").endsWith("/spotify.png"));
+      assertEquals(1, activity.getJSONArray("buttons").length());
+    }
+  }
+
+  @Test
+  public void coversRefreshAndDisappearWhenThePlayerChanges() throws Exception {
+    Rules.MusicApp wave = Rules.MusicApp.WAVELET;
+    Data.prefs(app).edit().putBoolean(wave.sync, true).putBoolean(wave.enabled, true).commit();
+    Player p = spotify(false, false);
+    require("Ready");
+    p.song = new Rules.Song(wave, "Track", "Artist", "", 0, 0);
+    advance(5500);
+    assertTrue(sent(0).getJSONObject("assets").getString("large_image").endsWith("/wavelet.png"));
+    p.song = new Rules.Song(wave, "Track", "Artist", "", 0, 0, COVER_ID);
+    advance(5500);
+    assertEquals(
+        "https://i.scdn.co/image/" + COVER_ID,
+        sent(1).getJSONObject("assets").getString("large_image"));
+    assertEquals(2, sent(1).getJSONArray("buttons").length());
+    p.song = song("Next track", 10000);
+    advance(5500);
+    assertEquals(1, sent(2).getJSONArray("buttons").length());
+    assertFalse(sent(2).toString().contains(COVER_ID));
+    assertFalse(sent(2).getJSONObject("assets").has("small_image"));
+  }
+
+  @Test
+  public void rejectedAlbumArtRetainsWaveletLinks() throws Exception {
+    Rules.MusicApp wave = Rules.MusicApp.WAVELET;
+    Data.prefs(app).edit().putBoolean(wave.sync, true).putBoolean(wave.enabled, true).commit();
+    Player p = spotify(false, false);
+    require("Ready");
+    rejects = 1;
+    p.song =
+        new Rules.Song(
+            wave,
+            "Sample",
+            "Artist",
+            "spotify:track:0123456789ABCDEFGHIJKL",
+            System.currentTimeMillis() - 10000,
+            211000,
+            COVER_ID);
+    advance(15500);
+    require("Live");
+    assertEquals(2, frames.size());
+    assertTrue(sent(0).getJSONObject("assets").getString("large_image").endsWith(COVER_ID));
+    assertTrue(sent(1).getJSONObject("assets").getString("large_image").endsWith("wavelet.png"));
+    for (String key : Arrays.asList("buttons", "timestamps", "details_url", "details", "state"))
+      assertEquals(sent(0).get(key).toString(), sent(1).get(key).toString());
+    assertEquals(2, sent(1).getJSONArray("buttons").length());
+  }
+
   @Test
   public void waveletDirectTimeAndPrivacy() {
     Bundle item = new Bundle();
@@ -899,6 +987,10 @@ public class Integration {
     }
     item.putString("state", "playing");
     Rules.Song partial = WaveletLink.decode(item, 1000000, 5500).song;
+    assertTrue(partial.cover.isEmpty());
+    item.putString("coverId", "https://i.scdn.co/image/" + COVER_ID);
+    assertTrue(WaveletLink.decode(item, 1000000, 5500).song.cover.isEmpty());
+    item.putString("coverId", COVER_ID);
     assertEquals(0, partial.start);
     assertEquals(0, partial.end);
     item.putLong("sample", 4000);
@@ -907,6 +999,8 @@ public class Integration {
     MusicReader.Reading reading = WaveletLink.decode(item, 1000000, 5500);
     Rules.Song song = reading.song;
     assertTrue(reading.fromLink);
+    assertEquals("https://i.scdn.co/image/" + COVER_ID, song.cover);
+    assertTrue(reading.message(Rules.MusicApp.WAVELET, false).contains("Album cover available"));
     assertEquals("Night shift", song.title);
     assertEquals(Rules.MusicApp.WAVELET, song.player);
     assertEquals("https://open.spotify.com/track/abcdefghijk01234567890", song.link);

@@ -8,9 +8,31 @@ import android.media.session.*;
 import android.os.*;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Read only explicitly enabled players, on the sharing worker. */
 final class MusicReader implements PresenceService.MusicSource {
+  private static final Pattern PUBLIC_COVER =
+      Pattern.compile(
+          "(?:https://(?:i[.]scdn[.]co|image-cdn-(?:ak|fa)[.]spotifycdn[.]com)/image/|spotify:image:)([a-fA-F0-9]{40})(?:[?#].*)?");
+
+  // Never send a local URI, bitmap, arbitrary host or query to Discord.
+  private static String coverId(MediaMetadata data) {
+    for (String key :
+        new String[] {
+          MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+          MediaMetadata.METADATA_KEY_ART_URI,
+          MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI
+        }) {
+      String value = data.getString(key);
+      if (value == null) continue;
+      Matcher m = PUBLIC_COVER.matcher(value);
+      if (m.matches()) return m.group(1);
+    }
+    return "";
+  }
+
   static final String APP = "com.spotify.music",
       LITE = "com.spotify.lite",
       WAVELET = "dev.wavelet.app";
@@ -114,6 +136,7 @@ final class MusicReader implements PresenceService.MusicSource {
         return song.title
             + (song.artist.isEmpty() ? "" : "  ·  " + song.artist)
             + (fromLink ? "\nDirect from Wavelet" : "")
+            + (song.cover.isEmpty() ? "" : "\nAlbum cover available")
             + (fromControls ? "\nFrom Wavelet’s player notification" : "");
       String suggestion =
           source == MusicApp.WAVELET && !fallback
@@ -293,7 +316,7 @@ final class MusicReader implements PresenceService.MusicSource {
       } else duration = 0;
       if (offset >= 0 && offset <= 86400000L) start = now - offset;
     }
-    return new Song(source, title, artist, id, start, duration);
+    return new Song(source, title, artist, id, start, duration, coverId(data));
   }
 
   static Reading diagnose(Context context, MusicApp app) {

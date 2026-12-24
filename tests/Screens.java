@@ -89,7 +89,7 @@ public class Screens {
     a.updates.show();
     snap(a.dialog.findViewById(android.R.id.content), "updates", 1200, 2430);
     a.prefs.edit().remove(Updates.LAST).commit();
-    a.updates.source = () -> Interactions.release("v1.6.0");
+    a.updates.source = () -> Interactions.release("v1.7.0");
     a.updates.check(true);
     Interactions.finishLookup(a);
     snap(a.dialog.findViewById(android.R.id.content), "upgrade", 1200, 2430);
