@@ -89,7 +89,7 @@ public class Screens {
     a.updates.show();
     snap(a.dialog.findViewById(android.R.id.content), "updates", 1200, 2430);
     a.prefs.edit().remove(Updates.LAST).commit();
-    a.updates.source = () -> Interactions.release("v1.5.0");
+    a.updates.source = () -> Interactions.release("v1.6.0");
     a.updates.check(true);
     Interactions.finishLookup(a);
     snap(a.dialog.findViewById(android.R.id.content), "upgrade", 1200, 2430);
@@ -162,6 +162,15 @@ public class Screens {
       a.wavelet.open();
       snap(a.dialog.findViewById(android.R.id.content), "wavelet-settings", 1200, 2430);
       a.dismiss();
+      android.content.pm.PackageInfo player = new android.content.pm.PackageInfo();
+      player.packageName = MusicReader.WAVELET;
+      player.versionCode = 12;
+      player.applicationInfo = new android.content.pm.ApplicationInfo();
+      player.applicationInfo.packageName = player.packageName;
+      shadowOf(a.getPackageManager()).installPackage(player);
+      a.wavelet.open();
+      snap(a.dialog.findViewById(android.R.id.content), "wavelet-direct", 1200, 2430);
+      a.dismiss();
       a.select(Data.library(a).entries.get("wavelet"));
       PresenceService.current = new PresenceService.State(true, "Ready", "", null, 0);
       a.go(0);
@@ -169,8 +178,8 @@ public class Screens {
       Rules.Song wave =
           new Rules.Song(
               source,
-              "Last Train North",
-              "Juniper Lane",
+              "Last train home",
+              "Mira Vale",
               "",
               System.currentTimeMillis() - 47000L,
               192000);

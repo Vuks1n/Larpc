@@ -47,17 +47,32 @@ If Discord rejects the ID, verify the number, check [Social SDK setup](https://d
 
 ## Share music from Wavelet or Spotify
 
-Select **[Wavelet](https://github.com/Vuks1n/wavelet)**, **Spotify** or both. LARP RPC reads the Android media session of the player on this phone. You can leave Discord in the background while listening. The official Discord app still needs to be signed in and able to run. If Android force-stops or restricts Discord, open it again.
+### Direct Wavelet sync
 
-1. Complete Discord setup. Open **Settings → Wavelet → Connect Wavelet** or **Settings → Spotify → Connect Spotify**. Allow **Notification access** in Android settings, then return to LARP RPC. You grant access once for the app. Each player needs its own opt-in. Connecting does not start sharing.
-2. Start a song on this phone. Tap **Check playback** in the selected panel to privately preview its title and artist.
-3. Tap **Start Wavelet sharing** or **Start Spotify sharing** to share only that player. No Usage Access is needed for either music-only mode. Pausing, stopping or removing the player clears the song. Skip or seek to update the activity.
-4. To keep music visible with the screen off, enable **Keep sharing while locked** for that player. This starts off for both players. Tap **Stop sharing** in the app or notification to end the session.
-5. For **Home → Start sharing**, an enabled, connected player takes priority over foreground apps. If both are playing, LARP RPC uses Android’s highest-priority playing session among the two. Pause both to return to the foreground app. Timed activity and **Play & share** for one Roblox game keep their own status.
+Install **[Wavelet 1.0 or later](https://github.com/Vuks1n/wavelet/releases/latest)** and **[LARP RPC 1.5 or later](https://github.com/Vuks1n/Larpc/releases/latest)** on the same phone. The signed apps can share playback directly, without Notification access. Discord must be signed in and able to run in the background.
 
-**Wavelet** refers to the [Vuks1n music player](https://github.com/Vuks1n/wavelet) with Android package `dev.wavelet.app`. Its [playback service](https://github.com/Vuks1n/wavelet/blob/main/app/src/main/java/dev/wavelet/app/service/PlaybackService.kt) reports title, artist, duration and position. LARP RPC requests **Listening to Wavelet** with these fields and skips the explicit “Advertisement” title. The player currently supplies no public track ID. Listening on a TV alone does not create a phone media session.
+1. In Wavelet, open **Settings** and turn on **Discord via LARP RPC**. Tap **Open LARP RPC**.
+2. Finish Discord setup if needed. In **Settings → Wavelet** tap **Connect Wavelet** if prompted. Connection alone does not publish an activity.
+3. Play a song in Wavelet. Tap **Check playback** in LARP RPC. The private check should show the song, artist and **Direct from Wavelet**.
+4. Choose **Start Wavelet sharing** to share only the player, or use **Home → Start sharing** for automatic app switching. If automatic sharing is already active, return to Wavelet. Music-only sharing requires no Usage Access.
+5. Turn on **Keep sharing while locked** if you want to share with the screen off. To end sharing, tap **Stop sharing** in LARP RPC.
 
-### When Wavelet is playing but LARP RPC is waiting
+The link uses the verified `dev.wavelet.app` provider. Wavelet checks the calling UID and the official LARP RPC signing certificate. LARP RPC verifies the provider package and certificate before requesting the current title, artist, playback position, duration and an optional public track ID. The activity requests **Listening to Wavelet** with a link to the public song when available. It sends no account credentials, audio, local file paths or cover files.
+
+The switch starts off. A pause, ad, expired update, sign-out or disabled connection clears the song on the next read. On a direct-capable version, LARP RPC never falls back to Wavelet notifications or media sessions. Install official builds in the same Android profile. Local builds signed with different keys cannot pair with the official releases.
+
+<details>
+<summary>Show direct sync in LARP RPC</summary>
+<img src="docs/wavelet-direct.png" width="360" alt="Direct from Wavelet with private playback check">
+</details>
+
+### Spotify and older Wavelet releases
+
+In **Settings → Spotify** or the older **Settings → Wavelet** panel, choose **Connect**, allow Android **Notification access**, then return to LARP RPC. Start a song, tap **Check playback** and choose the player’s sharing button. Each player needs separate consent. Android’s permission is shared by the legacy players. The direct Wavelet connection remains independent of this permission.
+
+Connected music takes priority over foreground apps in automatic mode. A direct Wavelet song takes priority if Spotify is also playing. Legacy sources use Android’s session order. Timed activity and one-game Roblox sharing keep their own status.
+
+### Troubleshoot an older Wavelet player
 
 LARP RPC checks the available player sessions for a usable track. This helps when Wavelet and its embedded web player appear separately. If the title is visible in Android’s playback controls and the private check still can’t find it, try the optional fallback.
 
@@ -76,11 +91,11 @@ If Android reports disconnected controls, open **Manage access**, switch LARP RP
 
 **Spotify** and **Spotify Lite** request **Listening to Spotify** with the track title and artist. When the player supplies a valid public track URI, tap the track title to open it. The public track link goes in the activity details. Turn off **Settings → Elapsed time** to omit progress for either player. The app uses player icons and never uploads album art.
 
-**Privacy.** Android grants broad [Notification access](https://developer.android.com/reference/android/service/notification/NotificationListenerService) to let an app query [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). LARP RPC filters media sessions by the enabled player packages. The optional Wavelet fallback requests the ongoing category on supported versions. When enabled, it checks active notification headers during a Wavelet check or sharing session if the normal query cannot find a track. It reads playback details only from the Wavelet music player in this profile, on the `playback` channel with notification ID 7. It uses the media token, play/pause state, title and artist. It never clicks controls or stores notifications. Turning the option off or disconnecting Wavelet disables this lookup. It does not request music account credentials, capture audio or save listening history. Players can expose podcasts, local track titles, ads or private-session tracks. Stop sharing before listening privately.
+**Privacy.** Android grants broad [Notification access](https://developer.android.com/reference/android/service/notification/NotificationListenerService) to let an app query [media sessions](https://developer.android.com/reference/android/media/session/MediaSessionManager). LARP RPC filters media sessions by the enabled player packages. The optional fallback for older Wavelet versions requests the ongoing category on supported versions. When enabled, it checks active notification headers during a Wavelet check or sharing session if the normal query cannot find a track. It reads playback details only from the Wavelet music player in this profile, on the `playback` channel with notification ID 7. It uses the media token, play/pause state, title and artist. It never clicks controls or stores notifications. Turning the option off or disconnecting Wavelet disables this lookup. It does not request music account credentials, capture audio or save listening history. Players can expose podcasts, local track titles, ads or private-session tracks. Stop sharing before listening privately.
 
-**Disconnecting.** Stop sharing, open the player’s panel and tap **Disconnect** for that player. The other player’s settings stay intact. **Manage access** opens Android settings. Revoking the system grant affects both players. Resetting preferences cannot revoke Android permissions.
+**Disconnecting.** Stop sharing, open the player’s panel and tap **Disconnect** for that player. The other player’s settings stay intact. **Manage access** opens Android settings. Revoking the system grant affects Spotify and legacy Wavelet detection. Resetting preferences cannot revoke Android permissions.
 
-**Troubleshooting.** If the private check cannot find a song, verify Notification access and play through the selected player on this phone. If it finds a song and Discord shows nothing, confirm Discord is signed in, check activity privacy and allow both apps to run in the background. [Discord’s own Spotify connection](https://support.discord.com/hc/en-us/articles/360000167212-Discord-Spotify-Connection) is managed separately and may show another card when enabled alongside LARP RPC.
+**Troubleshooting.** If the private check cannot find a song, verify the Wavelet switch or the older player’s Notification access. Play through the selected player on this phone. If it finds a song and Discord shows nothing, confirm Discord is signed in, check activity privacy and allow both apps to run in the background. [Discord’s own Spotify connection](https://support.discord.com/hc/en-us/articles/360000167212-Discord-Spotify-Connection) is managed separately and may show another card when enabled alongside LARP RPC.
 
 ## Show your Roblox game
 

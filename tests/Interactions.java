@@ -121,12 +121,12 @@ public class Interactions {
     find("Start sharing");
     click("Settings");
     click("App updates");
-    find("Version 1.4.2");
+    find("Version 1.5.0");
     click("GitHub Releases");
     assertEquals(
         "https://github.com/Vuks1n/Larpc/releases",
         shadowOf(a).getNextStartedActivity().getDataString());
-    a.updates.source = () -> release("v1.4.2");
+    a.updates.source = () -> release("v1.5.0");
     click("Check for updates");
     finishLookup(a);
     find("You’re up to date");
@@ -139,7 +139,7 @@ public class Interactions {
 
   @Test
   public void manualCheckFinishesWhileAway() throws Exception {
-    a.updates.source = () -> release("v1.5.0");
+    a.updates.source = () -> release("v1.6.0");
     a.updates.show();
     a.updates.check(true);
     controller.pause();
@@ -152,16 +152,16 @@ public class Interactions {
 
   @Test
   public void newReleaseRequiresChoice() throws Exception {
-    a.updates.source = () -> release("v1.5.0");
+    a.updates.source = () -> release("v1.6.0");
     a.prefs.edit().putBoolean(Updates.AUTO, true).commit();
     a.updates.check(false);
     finishLookup(a);
     find("Update available");
-    find("LARP RPC 1.5.0");
+    find("LARP RPC 1.6.0");
     assertNull(shadowOf(a).getNextStartedActivity());
     click("Release notes");
     assertEquals(
-        Rules.PROJECT_URL + "/releases/tag/v1.5.0",
+        Rules.PROJECT_URL + "/releases/tag/v1.6.0",
         shadowOf(a).getNextStartedActivity().getDataString());
     click("Later");
     assertNull(shadowOf(a).getNextStartedActivity());
@@ -171,27 +171,27 @@ public class Interactions {
     click("View update");
     click("Download APK");
     assertEquals(
-        Rules.PROJECT_URL + "/releases/download/v1.5.0/LARP-RPC.apk",
+        Rules.PROJECT_URL + "/releases/download/v1.6.0/LARP-RPC.apk",
         shadowOf(a).getNextStartedActivity().getDataString());
   }
 
   @Test
   public void skipIsVersionSpecific() throws Exception {
-    a.updates.source = () -> release("v1.5.0");
+    a.updates.source = () -> release("v1.6.0");
     a.prefs.edit().putBoolean(Updates.AUTO, true).commit();
     a.updates.check(false);
     finishLookup(a);
     click("Skip this version");
-    assertEquals("1.5.0", a.prefs.getString(Updates.SKIP, ""));
+    assertEquals("1.6.0", a.prefs.getString(Updates.SKIP, ""));
     a.prefs.edit().remove(Updates.LAST).commit();
     a.updates.check(false);
     finishLookup(a);
     assertTrue(a.dialog == null || !a.dialog.isShowing());
-    a.updates.source = () -> release("v1.6.0");
+    a.updates.source = () -> release("v1.7.0");
     a.prefs.edit().remove(Updates.LAST).commit();
     a.updates.check(false);
     finishLookup(a);
-    find("LARP RPC 1.6.0");
+    find("LARP RPC 1.7.0");
   }
 
   @Test
@@ -459,5 +459,32 @@ public class Interactions {
     click("Reset local settings");
     click("Reset everything");
     assertTrue(a.prefs.getBoolean("timer", true));
+  }
+
+  @Test
+  public void waveletSetupOpensWithoutStartingOrAskingForNotifications() {
+    android.content.pm.PackageInfo player = new android.content.pm.PackageInfo();
+    player.packageName = MusicReader.WAVELET;
+    player.versionCode = 12;
+    player.applicationInfo = new android.content.pm.ApplicationInfo();
+    player.applicationInfo.packageName = player.packageName;
+    shadowOf(a.getPackageManager()).installPackage(player);
+    a.onNewIntent(new android.content.Intent(WaveletLink.SHOW));
+    settle();
+    find("Direct from Wavelet");
+    assertFalse(a.prefs.getBoolean("wavelet.sync", false));
+    assertFalse(PresenceService.current.running);
+    click("Connect Wavelet");
+    find("Check playback");
+    find("Start Wavelet sharing");
+    assertTrue(SpotifyAccess.enabled(a.prefs, Rules.MusicApp.WAVELET));
+    assertFalse(SpotifyAccess.allowed(a));
+    assertFalse(PresenceService.current.running);
+    assertNull(shadowOf(a).getNextStartedActivity());
+    // An unverified package may not provide a song and cannot force a notification fallback.
+    a.prefs.edit().putBoolean(WaveletControls.OPT_IN, true).commit();
+    assertEquals(
+        MusicReader.Signal.DIRECT_BLOCKED, MusicReader.diagnose(a, Rules.MusicApp.WAVELET).signal);
+    assertEquals(MusicReader.Signal.DENIED, MusicReader.diagnose(a, Rules.MusicApp.SPOTIFY).signal);
   }
 }

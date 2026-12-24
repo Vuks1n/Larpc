@@ -89,10 +89,18 @@ public final class MainActivity extends Ui {
     edge(getWindow(), screen);
     library(this);
     draw(false);
+    if (b == null && WaveletLink.SHOW.equals(getIntent().getAction())) wavelet.open();
     if (Build.VERSION.SDK_INT >= 33)
       getOnBackInvokedDispatcher()
           .registerOnBackInvokedCallback(
               android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    // Opening setup never starts a share or grants consent.
+    if (WaveletLink.SHOW.equals(intent.getAction())) wavelet.open();
   }
 
   void back() {
@@ -441,7 +449,7 @@ public final class MainActivity extends Ui {
       songProgress.setMax(1000);
       songProgress.setProgressTintList(
           android.content.res.ColorStateList.valueOf(
-              e.id.equals("wavelet") ? 0xffc7adff : 0xff56df93));
+              e.id.equals("wavelet") ? 0xffbdfa8e : 0xff56df93));
       songProgress.setProgressBackgroundTintList(
           android.content.res.ColorStateList.valueOf(0xff424250));
     }
@@ -1117,8 +1125,9 @@ public final class MainActivity extends Ui {
     space(sheet, 6);
     body(
         sheet,
-        "To share songs, grant Android Notification access. LARP RPC checks enabled players only"
-            + " when you check playback or share. The optional Wavelet fallback checks Android’s"
+        "Wavelet 1.0 shares directly when enabled in both apps. Spotify and older Wavelet versions"
+            + " require Android Notification access. LARP RPC checks enabled players only when you"
+            + " check playback or share. The optional legacy Wavelet fallback checks Android’s"
             + " active notifications for Wavelet’s playback controls and reads only that player’s"
             + " title, artist and playback state. It saves no history. Discord can receive the"
             + " title, artist, timing and a public track link. Even private sessions or podcasts"
@@ -1392,8 +1401,9 @@ public final class MainActivity extends Ui {
                   : "Music stays visible while locked for "
                       + TextUtils.join(" and ", locked)
                       + "."));
-      if (!SpotifyAccess.allowed(this)) {
-        MusicPanel restore = music.get(0).equals("Wavelet") ? wavelet : spotify;
+      if (!SpotifyAccess.allowed(this)
+          && (music.contains("Spotify") || !WaveletLink.supported(this))) {
+        MusicPanel restore = music.contains("Spotify") ? spotify : wavelet;
         item(
             sheet,
             "headphones",
@@ -1439,7 +1449,7 @@ public final class MainActivity extends Ui {
 
   void startMusic(MusicApp app) {
     if (!canShare()) return;
-    if (!SpotifyAccess.allowed(this) || !SpotifyAccess.enabled(prefs, app)) {
+    if (!WaveletLink.available(this, app) || !SpotifyAccess.enabled(prefs, app)) {
       musicPanel(app.id).open();
       return;
     }
@@ -1495,7 +1505,7 @@ public final class MainActivity extends Ui {
     MusicApp music = pendingMusic;
     pendingMusic = null;
     if (music != null) {
-      if (!SpotifyAccess.allowed(this) || !SpotifyAccess.enabled(prefs, music)) {
+      if (!WaveletLink.available(this, music) || !SpotifyAccess.enabled(prefs, music)) {
         musicPanel(music.id).open();
         return;
       }

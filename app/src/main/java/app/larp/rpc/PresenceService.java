@@ -92,7 +92,8 @@ public final class PresenceService extends Service implements Discord.Updates {
       return false;
     }
     if (music == null) music = newMusic.get();
-    if (!music.granted()) {
+    boolean direct = allowed.contains(MusicApp.WAVELET) && WaveletLink.supported(this);
+    if (!music.granted() && !direct) {
       stopMusic();
       if (musicOnly != null)
         finish(
@@ -196,7 +197,9 @@ public final class PresenceService extends Service implements Discord.Updates {
             }
             worker.postDelayed(
                 this,
-                musicOnly == MusicApp.WAVELET && prefs.getBoolean(WaveletControls.OPT_IN, false)
+                musicOnly == MusicApp.WAVELET
+                        && (WaveletLink.supported(PresenceService.this)
+                            || prefs.getBoolean(WaveletControls.OPT_IN, false))
                     ? 1600
                     : musicOnly != null ? 4000 : unlocked ? 1550 : 4000);
           } catch (RuntimeException exc) {

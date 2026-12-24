@@ -78,6 +78,9 @@ final class MusicReader implements PresenceService.MusicSource {
   }
 
   enum Signal {
+    DIRECT_OFF,
+    DIRECT_IDLE,
+    DIRECT_BLOCKED,
     NO_SESSION,
     DENIED,
     BLOCKED,
@@ -94,7 +97,7 @@ final class MusicReader implements PresenceService.MusicSource {
     final Signal signal;
     final Song song;
     MediaController controller;
-    boolean fromControls;
+    boolean fromControls, fromLink;
 
     Reading(Signal signal) {
       this.signal = signal;
@@ -110,12 +113,19 @@ final class MusicReader implements PresenceService.MusicSource {
       if (song != null)
         return song.title
             + (song.artist.isEmpty() ? "" : "  ·  " + song.artist)
+            + (fromLink ? "\nDirect from Wavelet" : "")
             + (fromControls ? "\nFrom Wavelet’s player notification" : "");
       String suggestion =
           source == MusicApp.WAVELET && !fallback
               ? " Turn on Use player notification below and check again."
               : " Try pausing and resuming playback.";
       switch (signal) {
+        case DIRECT_OFF:
+          return "In Wavelet, sign in and turn on Settings → Discord via LARP RPC.";
+        case DIRECT_IDLE:
+          return "Connected directly. Play a song in Wavelet on this phone.";
+        case DIRECT_BLOCKED:
+          return "Open Wavelet and try again. Use the official GitHub releases of both apps.";
         case DENIED:
           return "Allow Notification access for LARP RPC in Android settings.";
         case BLOCKED:
@@ -130,10 +140,10 @@ final class MusicReader implements PresenceService.MusicSource {
           return source.title + " is playing without a readable title." + suggestion;
         case RECONNECT:
           return "Android disconnected the player controls. Retry in a few seconds or switch"
-                     + " Notification access off and on.";
+              + " Notification access off and on.";
         case NO_CONTROLS:
           return "No Wavelet player notification found. Allow Wavelet notifications, then pause and"
-                     + " resume the song.";
+              + " resume the song.";
         default:
           return "Android hasn’t listed a " + source.title + " player." + suggestion;
       }
@@ -203,6 +213,13 @@ final class MusicReader implements PresenceService.MusicSource {
 
   private static Reading lookup(
       Context context, MediaSessionManager manager, EnumSet<MusicApp> sources) {
+    if (sources.contains(MusicApp.WAVELET) && WaveletLink.supported(context)) {
+      Reading link = WaveletLink.read(context);
+      if (link.song != null
+          || !sources.contains(MusicApp.SPOTIFY)
+          || !SpotifyAccess.allowed(context)) return link;
+      return sessions(context, manager, EnumSet.of(MusicApp.SPOTIFY));
+    }
     Reading direct = sessions(context, manager, sources);
     if (direct.song != null
         || direct.signal == Signal.AD
@@ -280,7 +297,7 @@ final class MusicReader implements PresenceService.MusicSource {
   }
 
   static Reading diagnose(Context context, MusicApp app) {
-    if (!SpotifyAccess.allowed(context)) return new Reading(Signal.DENIED);
+    if (!WaveletLink.available(context, app)) return new Reading(Signal.DENIED);
     return lookup(context, context.getSystemService(MediaSessionManager.class), EnumSet.of(app));
   }
 
@@ -290,7 +307,8 @@ final class MusicReader implements PresenceService.MusicSource {
 
   public Song read(EnumSet<MusicApp> sources) {
     if (closed || sources.isEmpty()) return null;
-    if (!observing && manager != null) {
+    boolean needsSessions = sources.contains(MusicApp.SPOTIFY) || !WaveletLink.supported(context);
+    if (!observing && needsSessions && manager != null && granted()) {
       try {
         manager.addOnActiveSessionsChangedListener(
             sessions, SpotifyAccess.component(context), worker);

@@ -28,20 +28,24 @@ final class MusicPanel {
     wavelet = app == MusicApp.WAVELET;
   }
 
+  private boolean direct() {
+    return wavelet && WaveletLink.supported(a);
+  }
+
   private boolean configured() {
     return a.prefs.getBoolean(app.sync, false);
   }
 
   String label() {
     if (!configured()) return wavelet ? "Share Wavelet playback" : "Share songs in the background";
-    if (!allowed(a)) return "Allow Notification access";
+    if (!WaveletLink.available(a, app)) return "Allow Notification access";
     if (!a.prefs.getBoolean(app.enabled, false)) return "Connected  ·  Sharing off";
-    return "Connected  ·  Song and artist";
+    return direct() ? "Direct sync  ·  Song and artist" : "Connected  ·  Song and artist";
   }
 
   void onReturn() {
     returning = false;
-    boolean enable = linking && allowed(a);
+    boolean enable = linking && WaveletLink.available(a, app);
     linking = false;
     if (enable) connect();
     else open();
@@ -71,7 +75,7 @@ final class MusicPanel {
   }
 
   private void connect() {
-    if (!allowed(a)) {
+    if (!WaveletLink.available(a, app)) {
       settings(true);
       return;
     }
@@ -93,13 +97,19 @@ final class MusicPanel {
     edit.apply();
     a.draw(false);
     a.panel(name + " disconnected");
-    a.body(
-        a.sheet,
-        "Song sharing is off for "
-            + name
-            + ". Removing Notification access in Android settings affects both music players.");
+    if (direct())
+      a.body(
+          a.sheet,
+          "Direct song sharing is off. You can also disable the switch in Wavelet settings.");
+    else
+      a.body(
+          a.sheet,
+          "Song sharing is off for "
+              + name
+              + ". Removing Notification access in Android settings affects both music players.");
     a.space(a.sheet, 16);
-    a.append(a.sheet, a.secondary("Manage access", "settings", () -> settings(false)));
+    if (!direct())
+      a.append(a.sheet, a.secondary("Manage access", "settings", () -> settings(false)));
     a.sticky(a.primary("Done", "check", a::dismiss));
   }
 
@@ -151,16 +161,17 @@ final class MusicPanel {
   void open() {
     a.panel(name);
     LinearLayout l = a.sheet;
-    boolean linked = configured(), granted = allowed(a);
+    boolean direct = direct();
+    boolean linked = configured(), granted = direct || allowed(a);
     boolean ready = granted && linked && a.prefs.getBoolean(app.enabled, false);
     LinearLayout head = a.append(l, a.row());
     GradientDrawable g =
         new GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             wavelet
-                ? new int[] {0xff3d2852, 0xff29203c, 0xff1e1a31}
+                ? new int[] {0xff223f36, 0xff16292f, 0xff161e29}
                 : new int[] {0xff174235, 0xff152c2c, 0xff1a2528});
-    g.setStroke(a.dp(1), wavelet ? 0xff564272 : 0xff285347);
+    g.setStroke(a.dp(1), wavelet ? 0xff365348 : 0xff285347);
     g.setCornerRadius(a.dp(18));
     head.setBackground(g);
     a.pad(head, 16, 18);
@@ -172,10 +183,14 @@ final class MusicPanel {
     a.append(
         info,
         a.text(
-            ready ? "Connected on this phone" : linked ? "Sharing off" : "Song title and artist",
+            direct
+                ? "Direct from Wavelet"
+                : ready
+                    ? "Connected on this phone"
+                    : linked ? "Sharing off" : "Song title and artist",
             13,
             600,
-            wavelet ? 0xffd5baff : 0xff86efb1));
+            wavelet ? 0xffbdfa8e : 0xff86efb1));
     a.space(l, 16);
     a.body(
         l,
@@ -183,19 +198,29 @@ final class MusicPanel {
             + name
             + " clears the song.");
     a.space(l, 14);
-    if (!ready) {
+    if (direct) {
+      a.helpBox(
+          l,
+          "audio-lines",
+          "In Wavelet settings, turn on Discord via LARP RPC. Share the song, artist,"
+              + " timing and public track link without Notification access.",
+          LIME);
+      a.space(l, 12);
+      if (!ready) a.item(l, "headphones", "Open Wavelet", null, this::openPlayer);
+    }
+    if (!ready && !direct) {
       a.helpBox(
           l,
           "shield-check",
           wavelet
               ? "Android grants broad Notification access. LARP RPC checks Wavelet’s media session."
-                    + " Using its player notification is optional and starts off."
+                  + " Using its player notification is optional and starts off."
               : "Android grants broad Notification access for playback. LARP RPC checks Spotify’s"
-                    + " media session without reading its notifications.",
+                  + " media session without reading its notifications.",
           LIME);
       a.space(l, 12);
       a.body(l, "Connecting enables " + name + " under My apps. You choose when to start sharing.");
-    } else {
+    } else if (ready) {
       LinearLayout box = a.section(l);
       box.setBackground(a.bg(SOFT, 16));
       a.setting(
@@ -215,7 +240,7 @@ final class MusicPanel {
       a.tap(test, () -> check(result));
       a.tap(result, () -> check(result));
       result.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
-      if (wavelet) {
+      if (wavelet && !direct) {
         a.divider(box, 50);
         a.setting(
             box,
@@ -230,7 +255,7 @@ final class MusicPanel {
       a.body(
           l,
           current.running
-              ? "Check playback to see what Android reports. Changes apply while sharing."
+              ? "Check playback to see the current song. Changes apply while sharing."
               : "Share only " + name + " here, or use Home for automatic app switching.");
     }
     a.space(l, 12);
@@ -241,7 +266,8 @@ final class MusicPanel {
             : "Spotify may also report podcasts and private sessions. Stop sharing to listen"
                 + " privately.");
     a.space(l, 10);
-    if (linked || granted) a.item(l, "settings-2", "Manage access", null, () -> settings(false));
+    if (!direct && (linked || granted))
+      a.item(l, "settings-2", "Manage access", null, () -> settings(false));
     if (wavelet)
       a.item(
           l,

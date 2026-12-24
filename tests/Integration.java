@@ -886,4 +886,40 @@ public class Integration {
     require("Offline");
     assertTrue(frames.isEmpty());
   }
+
+  @Test
+  public void waveletDirectTimeAndPrivacy() {
+    Bundle item = new Bundle();
+    item.putString("title", "Night shift");
+    item.putString("artist", "Sample artist");
+    item.putString("track", "abcdefghijk01234567890");
+    for (String state : Arrays.asList("ad", "off", "paused", "idle", "", "unknown")) {
+      item.putString("state", state);
+      assertNull(WaveletLink.decode(item, 1000000, 5500).song);
+    }
+    item.putString("state", "playing");
+    Rules.Song partial = WaveletLink.decode(item, 1000000, 5500).song;
+    assertEquals(0, partial.start);
+    assertEquals(0, partial.end);
+    item.putLong("sample", 4000);
+    item.putLong("position", 37000);
+    item.putLong("duration", 211000);
+    MusicReader.Reading reading = WaveletLink.decode(item, 1000000, 5500);
+    Rules.Song song = reading.song;
+    assertTrue(reading.fromLink);
+    assertEquals("Night shift", song.title);
+    assertEquals(Rules.MusicApp.WAVELET, song.player);
+    assertEquals("https://open.spotify.com/track/abcdefghijk01234567890", song.link);
+    assertEquals(961500, song.start);
+    assertEquals(1172500, song.end);
+    assertNull(WaveletLink.decode(item, 1000000, 17000).song);
+    assertNull(WaveletLink.decode(item, 1000000, 3900).song);
+    item.putString("track", "https://example.test/secret");
+    assertTrue(WaveletLink.decode(item, 1000000, 5500).song.link.isEmpty());
+    item.putLong("position", 210000);
+    assertNull(WaveletLink.decode(item, 1000000, 5500).song);
+    item.putLong("position", 37000);
+    item.putString("title", "file:///private");
+    assertNull(WaveletLink.decode(item, 1000000, 5500).song);
+  }
 }

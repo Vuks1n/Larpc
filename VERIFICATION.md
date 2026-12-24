@@ -1,43 +1,37 @@
-# LARP RPC v1.4.2 verification
+# LARP RPC 1.5.0 verification
 
-This release updates `app.larp.rpc` to version code 8. It supports Android 8.0 and up, targets Android 15 (API 35) and uses the existing Notification access grant. The optional Wavelet fallback requests ongoing notifications on supported Android versions. Playback notification lookup starts off.
+This update keeps the existing Android package `app.larp.rpc` and signing identity. Version code 9 targets Android 15 (API 35) and supports Android 8.0 and up.
 
-## Package and upgrade
+## Package
 
-- An Android 9 emulator accepted the signed v1.4.2 APK as an in-place update to v1.4.1 and launched the new version.
-- Android signature schemes v2 and v3 and ZIP alignment checks passed. Both versions use the same signing certificate. A clean rebuild from the staged sources matched the uncompressed contents of all 166 APK entries.
-- The APK contains the new banner, in-app license, GitHub links and production package names. It excludes the test responder, device instrumentation, sample player and signing key.
+- Android v2 and v3 signatures and ZIP alignment passed. A second build from the release checkout reproduced all 166 ZIP entries. Signing and ZIP timestamps can change the file digest between builds.
+- The package contains the production Wavelet authority and the v1 request. The test client, instrumentation and lab identifiers are absent.
+- The Android 9 emulator accepted the signed update over LARP RPC 1.4.2 and launched version 1.5.0.
 
 ## Automated checks
 
-| Suite | Result | Coverage |
-| --- | --- | --- |
-| Java | 3,456 assertions passed | Version ordering, draft and prerelease filtering, download validation, RPC fields, captions, titles, handles and timing |
-| Android framework | 137 tests passed | Robolectric on Android 14, 15 and 16, including update prompts, connection screens, permissions, service behavior, media priority and activity changes |
-| Android 9 emulator | 50 Wavelet and 42 Spotify checks passed | Installation details, app switching, local RPC responses, Roblox game changes, WebView reader and separate Wavelet and Spotify media sessions |
-| Roblox browser reader | Passed | Synthetic self-only requests, origin restrictions, idle and missing game data, offline and rate limits |
+| Suite | Coverage |
+| --- | --- |
+| Java, 3,456 assertions | Activity payloads, release selection, captions, app matching and safety checks |
+| Android framework, 143 tests | Android 14, 15 and 16, including direct setup without a notification grant, public track IDs, expired samples, seek offsets, unverified providers, screen locking, earlier notification controls and music-only sessions |
+| Android 9 paired integration | Two isolated test APKs with distinct UIDs and local test signing identities. The Wavelet provider and LARP RPC reader exchanged synthetic playback through Android with Notification access disabled. The test verified title, artist, duration, position, public link, Discord activity fields, next track, seeking, pause, ads, a 12.5-second stall, recovery, sign-out and opt-out. |
+| Roblox reader | Synthetic responses for the signed-in user, no game, offline and rate limits |
 
-Update tests used simulated GitHub responses. They covered opening the repository, checking the installed version, choosing Later, skipping one version, opening release notes, requesting a download, disabling checks, network errors and returning to a completed check after leaving the app. No download opened before the simulated user chose it.
-
-The isolated test APK used a separate process as a Discord receiver and a silent Android MediaSession as the player. The receiver got the selected game title, **Roblox via LARP RPC** in the details, the public game URL on that text and exactly one **Get LARP RPC** button. Tests checked the single project button on all 231 preset captions, a custom app, linked profiles, Wavelet, Spotify, Roblox and the still-image retry. The text fallback has no buttons. Two runs simulated the players separately. Both verified the app name, song and artist fields, playback position, skipping in the background, pausing, resuming, isolation from the other player and clearing after player removal. The Spotify fixture supplied a public track URI. The Wavelet fixture supplied no URI and its activity contained no track link. Usage Access and Notification access for this test package were removed afterward.
-
-The Wavelet tests include a second player with no title, private checks without publishing, and a silent media notification when no session is available. Tests cover opting in, changing songs, pausing, resuming and removing the player. A notification with no timing produced no playback timer or track link. When the notification carried a media session token for a player outside the active list, the reader recovered the track and its actual progress. The package, notification ID, channel and play/pause action names were checked against [Wavelet v0.5.0 beta](https://github.com/Vuks1n/wavelet/blob/v0.5.0-beta/app/src/main/java/dev/wavelet/app/service/PlaybackService.kt).
+The paired test substitutes local test package names and certificates. Production apps verify each other’s real release certificates. The test did not use an account or record or play any audio.
 
 ## Live service limits
 
-The tests did not publish to a signed-in Discord account or use personal Roblox, Wavelet or Spotify accounts. A local Discord acknowledgment cannot establish what someone else sees. Discord controls the profile layout and may hide buttons from the account owner. A force-stopped Discord app or device background restrictions can prevent publishing.
+Tests use a local Discord receiver and synthetic metadata. They cannot establish how a particular Discord client renders activity, or whether the phone permits the apps to stay active in the background. **Check playback** verifies the current title locally. A local Discord acknowledgment does not guarantee visibility on a profile.
 
-To check the activity with your own account, start a one-minute test and ask a friend to check your profile. For music, open Wavelet or Spotify under Settings and compare **Check playback** with the player, start sharing, then skip and pause. For Roblox, compare **Check connection** with the game and use **Resend as text** in the sharing notification if Discord keeps the lobby caption.
+## SHA-256
 
-## Download fingerprints
-
-SHA-256 of `LARP-RPC.apk`
+Official APK
 
 ```
-4b41bb0f3b9e8c5952ce49ec049a14682caccacec478bd801fa4ba9da27e9804
+7b30f1e936e70ea5e940594b2a5aa2c23eae87801fd186807d844ae5ac582ca7
 ```
 
-SHA-256 of the signing certificate
+Android signing certificate
 
 ```
 fb8720ec226f53c5fb900de16cf0b74cfa4339fcab21e50c8c56f7b601eded3b

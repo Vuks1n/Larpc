@@ -487,7 +487,7 @@ public class DeviceChecks extends Instrumentation {
               startActivitySync(
                   new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
       waitForIdleSync();
-      verify("installed version", () -> a.updates.version().equals("1.4.2"), 2500);
+      verify("installed version", () -> a.updates.version().equals("1.5.0"), 2500);
       verify(
           "project destination",
           () -> Rules.PROJECT_URL.equals("https://github.com/Vuks1n/Larpc"),
