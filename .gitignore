@@ -1,0 +1,9 @@
+build-*/
+dist/
+*.p12
+*.p12.pass
+*.jks
+local.properties
+.idea/
+.gradle/
+*.iml

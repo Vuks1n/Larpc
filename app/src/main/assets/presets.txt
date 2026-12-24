@@ -1,0 +1,53 @@
+tiktok|3|TikTok|com.zhiliaoapp.musically,com.ss.android.ugc.trill,com.zhiliaoapp.musically.go,com.ss.android.ugc.tiktok.lite|Doomscrolling in ranked mode|Looking for part 2 in a sea of part 47s|Five minutes ago it was yesterday|The comments are the main event|Teaching the algorithm bad habits|Full-time resident of the For You page|Three swipes away from a new career|Sent you this instead of replying
+instagram|3|Instagram|com.instagram.android,com.instagram.lite|Sending reels instead of replying|Caught in the close friends lore|Running a meme delivery service|Soft launching the same coffee again|One accidental like from disaster|Watching stories like the rent is due
+youtube|3|YouTube|com.google.android.youtube,app.revanced.android.youtube|One tutorial deep, zero progress|Watching a guy restore a rusty spoon|Letting autoplay raise me|Part 6 of a 9-hour video essay|Came for the fix, stayed for the lore|Becoming an expert at 2 AM
+discord|0|Discord|com.discord|Muted for the entire call|Typing… deleting… typing…|Hanging out in an empty VC|Reading 400 messages for one ping|My mic was on the whole time|Lurking with intent
+spotify|2|Spotify|com.spotify.music,com.spotify.lite|Same song, different crisis|Curating a soundtrack for the bus|Skipping my own playlist|One track doing all the heavy lifting|Giving the neighbors a concert
+roblox|0|Roblox|com.roblox.client|Paying rent in Robux|Obby checkpoint 1, attempt 84|Dressed better here than in real life|Getting humbled by a default avatar|Clocking in for another unpaid tycoon shift
+minecraft|0|Minecraft|com.mojang.minecraftpe,com.mojang.minecrafttrialpe|Building a dirt mansion|Lost with a full inventory|The bed was right here|Mining straight down for science|Two diamonds and a bad feeling
+brawlstars|0|Brawl Stars|com.supercell.brawlstars|Blaming the randoms again|One more game to break even|All aim, no gems|Spinning instead of defending|The bush had other plans
+clashroyale|0|Clash Royale|com.supercell.clashroyale|Paying seven elixir for a bad idea|One tower and a dream|Oops, all win conditions|Losing the game, winning the emote battle
+clashofclans|0|Clash of Clans|com.supercell.clashofclans|Waiting three business days for a wall|Stealing gold before breakfast|Builder on permanent vacation|Donating goblins to the wrong guy
+fortnite|0|Fortnite|com.epicgames.fortnite|Landing hot, leaving early|Back in the lobby by popular demand|Doing a little dance while the squad suffers|Three walls and a panic attack
+cod|0|Call of Duty Mobile|com.activision.callofduty.shooter,com.garena.game.codm|Reloading at the worst possible time|Grinding camos, losing sleep|Getting carried in 4K|Fighting the recoil and my thumbs
+pubg|0|PUBG Mobile|com.tencent.ig,com.pubg.imobile,com.pubg.krmobile,com.tencent.iglite|Ordering chicken for the squad|Loot delivery driver|Prone with big plans|Aiming for the last circle
+freefire|0|Free Fire|com.dts.freefireth,com.dts.freefiremax|Gloo walls and bad calls|Dropping in with no exit plan|Backpack full of bad decisions|One tap away from the lobby
+genshinimpact|0|Genshin Impact|com.miHoYo.GenshinImpact,com.miHoYo.Yuanshen|Saving for a banner I will skip|Out of resin, full of ambition|Picking flowers to avoid the main quest|Another day, another 50/50
+hsr|0|Honkai Star Rail|com.HoYoverse.hkrpgoversea|Auto-battling my responsibilities|Checking the trash cans for lore|Missing the train on purpose|Farming the wrong relic set
+zzz|0|Zenless Zone Zero|com.HoYoverse.Nap|Running a video store on the side|Parrying on vibes alone|Taking the long way through Sixth Street|Just here for the Bangboos
+mobilelegends|0|Mobile Legends|com.mobile.legends,com.mobile.legends.hwag|Five players, six junglers|Retreat ping on cooldown|Saving my ult for the next match|Practicing my losing streak
+leagueoflegends|0|Wild Rift|com.riotgames.league.wildrift|The minions have more farm than me|Ganking my own lane|Trading sleep for LP|A ward would have been nice
+pokemon|0|Pokémon GO|com.nianticlabs.pokemongo|Taking my eggs for a walk|Stopping for invisible wildlife|One excellent throw away|Walking in circles for candy
+chessdotcom|0|Chess.com|com.chess|Hanging pieces like laundry|Playing the accidental gambit|Down a queen, up on time|My bishop has left the chat
+amongus|0|Among Us|com.innersloth.spacemafia|Definitely doing tasks|Just passing through electrical|Venting about the work conditions|Calling a meeting over vibes
+subway|0|Subway Surfers|com.kiloo.subwaysurf|Running from my screen time report|Jumping trains for pocket change|Ignoring all safety instructions|Still running, somehow
+geometrydash|0|Geometry Dash|com.robtopx.geometryjump,com.robtopx.geometryjumplite|Dying at 98% with style|A square with trust issues|The spike was personal|Attempt 500 is the one
+stardew|0|Stardew Valley|com.chucklefish.stardewvalley|Working overtime on a virtual farm|Making friends with mayonnaise|Racing the clock back from the mines|Living off the land and coffee
+efootball|0|eFootball|jp.konami.pesam|Arguing with a virtual referee|Parking the bus in the first half|One cross, zero plans|Calling that a warm-up
+fc|0|FC Mobile|com.ea.gp.fifamobile|Missing sitters in stoppage time|Building a team I cannot afford|Scouting the transfer market|Getting carded for enthusiasm
+valorant|0|VALORANT Mobile|com.tencent.tmgp.codev|Holding the wrong angle|Saving the good aim for next round|Flashing the whole squad|One tap in theory
+snapchat|3|Snapchat|com.snapchat.android|Keeping the ceiling streak alive|Breaking news from the front camera|Sending proof of life|Half-swiping like a professional
+twitch|3|Twitch|tv.twitch.android.app|Lurking for the drops|Witnessing a very normal chat|Backseat gaming from the couch|Waiting for the streamer to start the game
+netflix|3|Netflix|com.netflix.mediaclient|Watching the menu for 40 minutes|Yes, I’m still watching|Skipping intros like it’s a sport|Starting a series at midnight
+reddit|3|Reddit|com.reddit.frontpage|Trusting a stranger from 2014|Three edits into a comment war|Researching a purchase I already made|Finding the one human answer
+x|3|X (Twitter)|com.twitter.android|Opening the replies against my better judgment|Watching the timeline catch fire|One refresh from logging off|Reading hot takes at room temperature
+threads|3|Threads|com.instagram.barcelona|Reading posts that escaped Instagram|Tracking the discourse migration|Following a thread to nowhere|Looking for the punchline
+facebook|3|Facebook|com.facebook.katana,com.facebook.lite|Is this still available?|Shopping for a couch at midnight|Checking up on the neighborhood drama|Browsing marketplace for a forklift
+bluesky|3|Bluesky|xyz.blueskyweb.app|Watching the sky fill up with posts|Curating a timeline of cats|Getting into niche bird drama|Looking for everyone from the old place
+pinterest|3|Pinterest|com.pinterest|Furnishing my imaginary apartment|Designing a life outside my budget|Saving recipes for future me|Another board, another personality
+telegram|0|Telegram|org.telegram.messenger,org.telegram.messenger.web|Collecting stickers for emergencies|Catching up on 900 unread messages|Running on silent mode|Scrolling past the pinned message
+whatsapp|0|WhatsApp|com.whatsapp,com.whatsapp.w4b|Surviving the family group chat|Playing a voice note at double speed|Replying mentally|Escaping another group plan
+signal|0|Signal|org.thoughtcrime.securesms|Keeping it between us|Sending the good stickers|On a need-to-know basis|Going off the record
+youtubemusic|2|YouTube Music|com.google.android.apps.youtube.music|Digging for the version with 312 views|Building a playlist for the walk home|Singing the wrong lyrics confidently|Remixes of remixes
+applemusic|2|Apple Music|com.apple.android.music|Lossless audio, lost in thought|Giving the deep cuts a chance|Soundtracking a five-minute walk|Looping the bridge again
+soundcloud|2|SoundCloud|com.soundcloud.android|Finding the next big thing at 47 plays|Bass boosted beyond recognition|Digging through bedroom remixes|Getting in before the hype
+crunchyroll|3|Crunchyroll|com.crunchyroll.crunchyroid|Reading at subtitle speed|Opening theme on full volume|One more episode until the next arc|Dodging spoilers like a pro
+kick|3|Kick|com.kick.mobile|Lurking in the green chat|Watching the stream delay|Here for the clips|Still waiting for the big play
+duolingo|0|Duolingo|com.duolingo|Keeping the owl off my doorstep|Apologizing to a fictional waiter|Learning to order bread under pressure|Saving my streak at 11:59
+github|0|GitHub|com.github.android|Approving my own bad decisions|Reading issues instead of fixing them|It worked on my machine|Checking on the green squares
+notion|0|Notion|notion.id|Organizing the to-do list instead of doing it|Building a dashboard for my dashboard|Picking the perfect cover photo|Color coding procrastination
+capcut|0|CapCut|com.lemon.lvoverseas|Syncing cuts to the beat|Rendering attempt number six|Moving one keyframe back and forth|Making the group chat cinematic
+steam|0|Steam|com.valvesoftware.android.steam.community|Buying games for my backlog|Waiting for a bigger discount|Adding to the collection of unplayed games|Browsing reviews with 2,000 hours
+wikipedia|3|Wikipedia|org.wikipedia|Four links from ancient Rome|Fact checking a group chat argument|Going down a very specific rabbit hole|Reading the footnotes for fun
+shazam|2|Shazam|com.shazam.android|Asking the ceiling what’s playing|Too late for the chorus|Hunting for the song from that one reel|Solving musical mysteries
+letterboxd|3|Letterboxd|com.letterboxd.letterboxd|Giving five stars for the lighting|Writing a four-word review|Updating the watchlist instead of watching|Moving one movie into my top four
